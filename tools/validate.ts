@@ -3,6 +3,7 @@
  * batch of content cannot ship with a hole in it. Run with `npm run validate`.
  */
 import { ITEM_ART } from '../src/art/items.ts';
+import { MUSIC, SFX } from '../src/audio/sounds.ts';
 import { RELIC_ART } from '../src/art/relics.ts';
 import { ARCHETYPES, BUYER_WEIGHTS, SELLER_WEIGHTS, reactionFor } from '../src/content/archetypes.ts';
 import { DEFECTS, INTEREST, SHELF_SPACE, SIZE_UNITS, TRUNK_SPACE } from '../src/content/flipping.ts';
@@ -262,6 +263,23 @@ LANDLORD_TEXTS.forEach((t, i) => {
   if (t.ok.includes('{short}')) err(`landlord day ${i}: the "ok" text talks about being short`);
 });
 Object.entries(LANDLORD_NOTES).forEach(([k, l]) => checkText(`landlord note ${k}`, l));
+
+// Step 7: every sound is data, so it can be checked without a speaker.
+for (const [name, sound] of Object.entries(SFX)) {
+  const at = `sound ${name}`;
+  if (sound.layers.length === 0) err(`${at}: no layers`);
+  let end = 0;
+  for (const l of sound.layers) {
+    if (!(l.freq > 20 && l.freq < 12000) || (l.to !== undefined && !(l.to > 20 && l.to < 12000))) err(`${at}: a pitch is out of hearing`);
+    if (!(l.gain > 0 && l.gain <= 0.5)) err(`${at}: a layer's gain ${l.gain} is out of range`);
+    if (!(l.dur > 0)) err(`${at}: a layer has no length`);
+    end = Math.max(end, (l.at ?? 0) + l.dur);
+  }
+  if (end > 2) err(`${at}: runs ${end.toFixed(1)}s, longer than a desk sound should`);
+}
+if (SFX.key.layers.reduce((n, l) => Math.max(n, l.dur), 0) > 0.08) err('the key sound is too long to mash');
+for (const row of [MUSIC.kick, MUSIC.snare, MUSIC.hat, MUSIC.bass]) if (row.length !== 16) err('a drum row is not sixteen steps');
+if (MUSIC.chords.length === 0 || MUSIC.bpm < 50 || MUSIC.bpm > 120 || MUSIC.gain <= 0 || MUSIC.gain > 1) err('the music loop is out of range');
 
 for (const w of warns) console.log(`WARN  ${w}`);
 for (const e of errors) console.log(`ERROR ${e}`);

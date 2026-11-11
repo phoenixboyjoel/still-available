@@ -9,7 +9,6 @@ import { RELIC_SLOTS, RENT } from '../content/run.ts';
 import { HOME, ROADS, ZONES } from '../content/town.ts';
 import { DIVE, SATURDAY } from '../content/weekend.ts';
 import { AMBIENT, Batch, FLAT, RELIEF } from '../render/batch.ts';
-import type { PixelRenderer } from '../render/pixel-renderer.ts';
 import { diveBlock, startDive } from '../sim/dive.ts';
 import { act, canMove, clockText, dayOver, flip, flipOptions, moveItem, openThread, optionsFor, setPrice, wait } from '../sim/game.ts';
 import { agenda, drive, driveBlock, meetAct, meetBlock, meetOptions, meetupFor, reachable, schedule, slotOptions, startMeeting, travelTicks, zoneName } from '../sim/meetup.ts';
@@ -19,6 +18,7 @@ import { endDay, rentDueTonight, takeRelic } from '../sim/week.ts';
 import type { GameState, ItemState, Meetup, Outcome, OwnedItem, Person, TacticOption, Thread, Tone } from '../sim/types.ts';
 import { Ui, wrap } from '../ui/ui.ts';
 import { DiveView } from './dive.ts';
+import type { Feel } from './feel.ts';
 
 const LEFT = { x: 6, w: 84 };
 const MID = { x: 96, w: 254 };
@@ -53,11 +53,14 @@ export class DeskScreen {
   private waitStart = 0;
   private time = 0;
   private diveView: DiveView;
+  /** Each person's mood as of the last line of theirs you read, to see which way it moved. */
+  private moods = new Map<number, number>();
 
   constructor(
-    private state: GameState, private ui: Ui, private batch: Batch, private renderer: PixelRenderer,
+    private state: GameState, private ui: Ui, private batch: Batch,
     /** `morning`: a new day has started, a good moment to save. `ended`: the run just finished. `over`: the player has read the result. */
     private hooks: { morning: () => void; ended: () => void; over: () => void },
+    private feel: Feel,
   ) {
     this.diveView = new DiveView(ui, batch);
   }
@@ -127,8 +130,16 @@ export class DeskScreen {
     const t = this.thread();
     if (t && this.page === 'chat' && (this.shown.get(t.id) ?? 0) < t.log.length && this.time >= this.revealAt) {
       this.shown.set(t.id, t.log.length);
-      if (t.outcome === 'blocked' || t.outcome === 'scammed') this.renderer.flash = 1;
+      // Their reply lands: the ding, and whatever it turned out to be.
+      this.feel.fire(t.outcome === 'blocked' ? 'blocked' : t.outcome === 'scammed' ? 'scammed' : t.outcome === 'ghosted' ? 'ghosted'
+        : t.outcome === 'agreed' ? 'agreed' : t.outcome === 'reported' ? 'reported' : 'message');
     }
+    if (t && (this.page === 'chat' || this.page === 'meet') && (this.shown.get(t.id) ?? 0) >= t.log.length) {
+      const before = this.moods.get(t.id);
+      if (before !== undefined && before !== t.person.mood) this.feel.mood(t.person.mood > before ? 'up' : 'down');
+      this.moods.set(t.id, t.person.mood);
+    }
+    this.feel.update(dt, this.state, this.page === 'chat' ? this.activeThread : null);
 
     this.handleTyping();
 
@@ -157,6 +168,7 @@ export class DeskScreen {
     // Clicking the message box types too, so the game is playable with a mouse alone.
     if (inp.clicked && this.ui.over(MID.x + 4, 180, MID.w - 8, 48)) strokes += 3;
     if (strokes === 0) return;
+    this.feel.key();
     c.typed = Math.min(c.option.line.length, c.typed + strokes * 3);
     if (c.typed >= c.option.line.length) {
       const t = this.thread();
@@ -164,6 +176,7 @@ export class DeskScreen {
       act(this.state, c.thread, c.option.key);
       this.shown.set(c.thread, before + 1); // your line shows now, theirs after the pause
       if (t) this.startWait(t);
+      this.feel.sent();
       this.compose = null;
     }
   }
@@ -190,7 +203,7 @@ export class DeskScreen {
 
     ui.lcd(x, 68, w, 16);
     ui.label('CASH', x + 4, 73, C.teal0);
-    ui.labelRight(`$${state.cash}`, x + w - 4, 73, C.plum1);
+    ui.labelRight(`$${this.feel.cash}`, x + w - 4, 73, this.feel.cashRolling ? C.red1 : C.plum1);
     ui.lcd(x, 87, w, 16, C.lcd);
     ui.label('RENT', x + 4, 92, C.red1);
     ui.labelRight(`$${state.rent}`, x + w - 4, 92, C.red0);
@@ -456,7 +469,8 @@ export class DeskScreen {
     ui.labelRight(clockText(state.tick), x + w - 2, 27, C.lcd);
     if (!nobody) {
       b.rect(x + 14, 88, 60, 18, C.plum2, AMBIENT);
-      b.sprite(this.faceSprite(t.person), x + 12, 30, RELIEF);
+      const nudge = this.feel.faceOffset();
+      b.sprite(this.faceSprite(t.person), x + 12 + nudge.x, 30 + nudge.y, RELIEF);
     }
     b.rect(x + 112, 96, 112, 5, C.brown1, AMBIENT);
     b.rect(x + 118, 101, 4, 5, C.brown0);
@@ -814,7 +828,8 @@ export class DeskScreen {
     ui.gauge(x + w - 14, 29, 9, 72, t ? coarse(t.person.patience / 6) : 0, C.lcd);
     b.rect(x + 22, 29, 74, 72, C.black);
     if (t) {
-      b.sprite(this.faceSprite(t.person), x + 27, 33, RELIEF);
+      const nudge = this.feel.faceOffset();
+      b.sprite(this.faceSprite(t.person), x + 27 + nudge.x, 33 + nudge.y, RELIEF);
       if (t.outcome === 'blocked' || t.outcome === 'ghosted' || t.outcome === 'reported') {
         // Signal lost: static bars over the face.
         for (let i = 0; i < 64; i += 4) if ((i * 7 + Math.floor(this.time * 12)) % 3 === 0) b.rect(x + 27, 33 + i, 64, 2, C.teal0, FLAT);

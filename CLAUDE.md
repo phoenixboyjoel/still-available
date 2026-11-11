@@ -2,13 +2,13 @@
 
 Engine: Vite + TypeScript + three.js (no other runtime libraries) - Repo: `C:\PFS\projects\still-available` - Vault note: TODO(joel): no project code or vault note assigned yet
 
-Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build state: step 6 of 7 done
-(rent on Sunday night, eviction, ten relics, a title screen, save and resume, the balance bot; sound is step 7).
+Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
+flicker, the cash tick-up and portrait reactions). Nothing here has been hand-played or tuned by ear yet.
 
 ## Run
 
 - `npm run dev` — http://localhost:5191 (strict port). `?seed=NAME` fixes the run, `?q=low|medium|high`
-  picks the render preset, F2 cycles it.
+  picks the render preset, F2 cycles it. F4 turns sound off and on (remembered).
 - `npm run test` — sim tests. `npm run validate` — content gate. `npm run typecheck`. `npm run build`.
 - `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (56% on 2026-11-10).
   Rerun it after changing any number in `src/content`; `npm run sim -- 200` is quicker.
@@ -24,7 +24,8 @@ coordinates, `game.fps`, `game.desk.view`, `game.spawn(archetype, item)`, `game.
 `game.schedule(threadId, 'asap')`, `game.drive(zone)`, `game.meet(meetupId)`, `game.meetOptions()`, `game.meetAct(key)`,
 `game.sleep()` (skip to tomorrow), `game.dive()`, `game.pile()`, `game.pull(id)`, `game.shoo()`, `game.leave()`,
 `game.place(id, x, y, rot)`, `game.pack()`, `game.endDay()` (bed, with rent on Sunday), `game.take(relicId)`,
-`game.relic(relicId)` (just hand me one). `game.state` and `game.desk` are null on the title screen; `game.title` is always there.
+`game.relic(relicId)` (just hand me one). `game.state` and `game.desk` are null on the title screen; `game.title`, `game.audio` and `game.feel` are always there
+(`game.audio.running` is false until a real click or key press lets the browser start audio).
 Drive it with `game.click(x, y); game.advance(seconds)`: a hidden preview tab pauses
 requestAnimationFrame, so clicks do not land until you advance, and screenshots lag a frame (wait 1s). Wait a second after an edit before driving the page: Vite
 reloads it and wipes the run.
@@ -51,6 +52,10 @@ reloads it and wipes the run.
   `relicSum` / `relicMul` (`src/sim/relics.ts`) at the place the thing is decided. A new effect is a new hook
   name plus one call site; never an `if (has relic X)` in a screen. Rent, eviction and the payday pick are in
   `src/sim/week.ts`; `endDay()` is what the player does at night, `nextDay()` is plumbing that takes no rent.
+- Sound and feel never touch the sim and the sim never calls them. `Watcher` in `src/screens/feel.ts` compares the
+  state with last frame and names what happened; `Feel` maps each name to a sound, shake, flash or flicker. A new
+  cue is a new event name there, not a call from `src/sim`. Every sound is data in `src/audio/sounds.ts`;
+  `src/audio/audio.ts` is the only synthesis code. `Math.random` is fine in audio and the renderer, never in the sim.
 - Saves are `src/sim/save.ts` (pure) and `src/storage.ts` (localStorage). Anything added to `GameState` must
   survive `JSON.stringify`; bump `SAVE_VERSION` when the shape changes so old saves are refused, not misread.
 - Adding a character or item: add the file, register it in `archetypes.ts` / `items.ts` (and its

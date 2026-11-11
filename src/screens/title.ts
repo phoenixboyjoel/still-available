@@ -18,7 +18,7 @@ export class TitleScreen {
     public seed: string,
     /** The run in progress, if there is one to resume. */
     public saved: GameState | null,
-    private on: { resume: () => void; start: (seed: string) => void; reroll: () => string },
+    private on: { resume: () => void; start: (seed: string) => void; reroll: () => string; muted: () => boolean },
   ) {}
 
   update(dt: number): void {
@@ -70,6 +70,6 @@ export class TitleScreen {
         else if (SEED_CHARS.test(k) && this.seed.length < SEED_MAX) this.seed += k.toUpperCase();
       }
     }
-    if (ui.hint) ui.labelCentre(ui.hint.slice(0, 76), 0, 480, 252, C.lcd);
+    ui.labelCentre(ui.hint ? ui.hint.slice(0, 76) : `F2 PICTURE QUALITY    F4 SOUND ${this.on.muted() ? 'OFF' : 'ON'}`, 0, 480, 252, C.lcd);
   }
 }

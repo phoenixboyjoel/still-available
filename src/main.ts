@@ -1,10 +1,12 @@
 import { Atlas } from './art/atlas.ts';
+import { GameAudio } from './audio/audio.ts';
 import { ITEM_ART } from './art/items.ts';
 import { RELIC_ART } from './art/relics.ts';
 import { Batch } from './render/batch.ts';
 import { PixelRenderer } from './render/pixel-renderer.ts';
 import type { Quality } from './render/pixel-renderer.ts';
 import { DeskScreen } from './screens/desk.ts';
+import { Feel } from './screens/feel.ts';
 import { TitleScreen } from './screens/title.ts';
 import { finishPacking, leaveDive, place, pull, pullInfo, shoo, startDive } from './sim/dive.ts';
 import { act, flip, flipOptions, newGame, nextDay, optionsFor, setPrice, spawn } from './sim/game.ts';
@@ -15,7 +17,7 @@ import { restore, serialise } from './sim/save.ts';
 import { worth } from './sim/stock.ts';
 import type { FlipAction, GameState } from './sim/types.ts';
 import { endDay, takeRelic } from './sim/week.ts';
-import { clearRun, loadRun, quarantineRun, storeRun } from './storage.ts';
+import { clearRun, loadMuted, loadRun, quarantineRun, storeMuted, storeRun } from './storage.ts';
 import { Ui } from './ui/ui.ts';
 import type { Input } from './ui/ui.ts';
 
@@ -33,6 +35,9 @@ renderer.quality = q === 'low' || q === 'medium' || q === 'high' ? q : (navigato
 
 const input: Input = { mx: -1, my: -1, clicked: false, keys: [] };
 const ui = new Ui(batch, input);
+const audio = new GameAudio();
+audio.setMuted(loadMuted());
+const feel = new Feel(audio, renderer);
 
 /** A run started from `?seed=` is a test run: it skips the title and never touches the saved one. */
 const fixedSeed = params.get('seed');
@@ -51,12 +56,13 @@ const title = new TitleScreen(ui, batch, makeRandomSeedString(), fixedSeed === n
   resume: () => { if (title.saved) play(title.saved, false); },
   start: (seed) => play(newGame(seed), true),
   reroll: makeRandomSeedString,
+  muted: () => audio.muted,
 });
 
 function play(run: GameState, fresh: boolean): void {
   const keep = fixedSeed === null;
   state = run;
-  desk = new DeskScreen(run, ui, batch, renderer, {
+  desk = new DeskScreen(run, ui, batch, {
     morning: () => { if (keep) storeRun(serialise(run)); },
     // A finished run cannot be resumed, even if the tab is closed on the result screen.
     ended: () => { if (keep) clearRun(); },
@@ -66,7 +72,7 @@ function play(run: GameState, fresh: boolean): void {
       title.saved = null;
       title.seed = makeRandomSeedString();
     },
-  });
+  }, feel);
   if (fresh && keep) storeRun(serialise(run));
 }
 if (fixedSeed !== null) play(newGame(fixedSeed), true);
@@ -76,11 +82,19 @@ canvas.addEventListener('mousemove', (e) => {
   input.mx = p.x; input.my = p.y;
 });
 canvas.addEventListener('mousedown', (e) => {
+  audio.unlock();
   const p = renderer.toScreen(e.clientX, e.clientY);
   input.mx = p.x; input.my = p.y;
   input.clicked = true;
 });
 window.addEventListener('keydown', (e) => {
+  audio.unlock();
+  if (e.key === 'F4') {
+    audio.setMuted(!audio.muted);
+    storeMuted(audio.muted);
+    e.preventDefault();
+    return;
+  }
   if (e.key === 'F2') {
     const order: Quality[] = ['low', 'medium', 'high'];
     renderer.quality = order[(order.indexOf(renderer.quality) + 1) % 3];
@@ -99,6 +113,7 @@ let fpsClock = 0;
 function runFrame(dt: number, now: number): void {
   if (desk) desk.update(dt);
   else title.update(dt);
+  if (ui.pressed) { audio.play('click'); ui.pressed = false; }
   renderer.render(now / 1000, dt);
   input.clicked = false;
   input.keys.length = 0;
@@ -124,7 +139,7 @@ Object.assign(window, {
   game: {
     get state() { return state; },
     get desk() { return desk; },
-    renderer, input, title,
+    renderer, input, title, audio, feel,
     get fps() { return fps; },
     /** Click at 480x270 screen coordinates on the next frame. */
     click(x: number, y: number) { input.mx = x; input.my = y; input.clicked = true; },

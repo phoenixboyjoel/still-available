@@ -29,6 +29,8 @@ export const textWidth = (s: string, scale = 1): number => s.length * FONT_ADVAN
 export class Ui {
   /** Set by the screen each frame; what the mouse is over, for the context panel. */
   hint = '';
+  /** True for the frame a button was clicked. Whoever plays the click sound clears it. */
+  pressed = false;
 
   constructor(readonly b: Batch, public input: Input) {}
 
@@ -82,6 +84,7 @@ export class Ui {
     if (hot) this.panel(x, y, w, h, C.orange, C.yellow, C.red2);
     else this.panel(x, y, w, h, C.red2, C.red3, C.red0);
     this.labelCentre(text, x, w, y + Math.floor((h - 7) / 2), hot ? C.plum1 : C.cream);
+    if (hot && this.input.clicked) this.pressed = true;
     return hot && this.input.clicked;
   }
 

@@ -23,6 +23,16 @@ export function clearRun(): void {
   try { localStorage.removeItem(KEY); } catch { /* nothing to clear */ }
 }
 
+const MUTE_KEY = 'still-available.muted';
+
+export function loadMuted(): boolean {
+  try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; }
+}
+
+export function storeMuted(muted: boolean): void {
+  try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch { /* it will just be on again next time */ }
+}
+
 /** Move a save that would not load out of the way, keeping it for a look later. */
 export function quarantineRun(): void {
   try {

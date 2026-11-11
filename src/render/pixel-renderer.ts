@@ -88,11 +88,13 @@ uniform float uGrain;
 uniform float uVignette;
 uniform float uTime;
 uniform float uFlash;
+uniform vec2 uShake;
+uniform float uFlicker;
 const vec2 SIZE = vec2(${SCREEN_W}.0, ${SCREEN_H}.0);
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   vec2 px = floor(vUv * SIZE);
-  vec2 texel = (px + 0.5) / SIZE;
+  vec2 texel = clamp((px + 0.5 + uShake) / SIZE, 0.0, 1.0);
   vec3 c = texture2D(tScene, texel).rgb;
   c += texture2D(tBloom, vUv).rgb * uBloom;
   // Scanline: darken the bottom edge of every source row. Only visible at 3x and up.
@@ -101,6 +103,9 @@ void main() {
   c += (hash(px + floor(uTime * 24.0)) - 0.5) * uGrain;
   vec2 d = texel - 0.5;
   c *= clamp(1.0 - uVignette * dot(d, d) * 1.6, 0.0, 1.0);
+  // A tube taking a jolt: the whole picture dips and a bright bar rolls down it.
+  c *= 1.0 - uFlicker * 0.35 * hash(vec2(floor(uTime * 50.0), 3.0));
+  c += uFlicker * 0.1 * smoothstep(0.07, 0.0, abs(vUv.y - (1.0 - fract(uTime * 1.6))));
   c = mix(c, vec3(0.83, 0.23, 0.25), uFlash);
   gl_FragColor = vec4(c, 1.0);
 }
@@ -111,6 +116,10 @@ export class PixelRenderer {
   quality: Quality = 'high';
   /** 0..1 red flash, decays on its own. Used for blocks. */
   flash = 0;
+  /** 0..1 screen shake, decays on its own. Whole source pixels, so the picture stays crisp. */
+  shake = 0;
+  /** 0..1 CRT flicker, decays on its own. Used when a message lands. */
+  flicker = 0;
   /** Integer upscale and the top-left of the picture in device pixels, for mouse mapping. */
   scale = 1;
   offsetX = 0;
@@ -160,7 +169,7 @@ export class PixelRenderer {
     this.blur = mat(BLUR_FRAG, { tDiffuse: { value: null }, uDirection: { value: new THREE.Vector2() } });
     this.screen = mat(SCREEN_FRAG, {
       tScene: { value: this.palRT.texture }, tBloom: { value: this.bloomA.texture },
-      uBloom: { value: 0 }, uScan: { value: 0 }, uGrain: { value: 0 }, uVignette: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 },
+      uBloom: { value: 0 }, uScan: { value: 0 }, uGrain: { value: 0 }, uVignette: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 }, uShake: { value: new THREE.Vector2() }, uFlicker: { value: 0 },
     });
 
     const geo = new THREE.BufferGeometry();
@@ -231,6 +240,11 @@ export class PixelRenderer {
     u.uTime.value = timeSec;
     u.uFlash.value = this.flash * 0.45;
     this.flash = Math.max(0, this.flash - dt * 2.5);
+    const reach = Math.round(this.shake * 3);
+    (u.uShake.value as THREE.Vector2).set(Math.round((Math.random() * 2 - 1) * reach), Math.round((Math.random() * 2 - 1) * reach));
+    this.shake = Math.max(0, this.shake - dt * 2.8);
+    u.uFlicker.value = this.flicker;
+    this.flicker = Math.max(0, this.flicker - dt * 3.5);
 
     this.renderer.setRenderTarget(null);
     this.renderer.setViewport(0, 0, this.canvasW, this.canvasH);
