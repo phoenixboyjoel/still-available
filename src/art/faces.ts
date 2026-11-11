@@ -1,6 +1,7 @@
 import { PRNG } from '../sim/prng.ts';
 import { C } from './palette.ts';
 import { PixelBuf } from './pixel-buf.ts';
+import type { FaceHints } from '../sim/types.ts';
 
 export const FACE_SIZE = 64;
 
@@ -9,18 +10,19 @@ export const FACE_SIZE = 64;
  * person looks the same all run. Shading is left to the lit-sprite shader — parts only set
  * colour and height.
  */
-export function drawFace(seed: number): PixelBuf {
+export function drawFace(seed: number, hints: FaceHints = {}): PixelBuf {
   const r = new PRNG(seed);
   const b = new PixelBuf(FACE_SIZE, FACE_SIZE);
+  if (hints.blank) return blankAvatar(b);
   const skin = r.pick([C.skin, C.skin, C.brown1, C.brown0]);
   const skinShade = skin === C.skin ? C.brown1 : skin === C.brown1 ? C.brown0 : C.plum3;
-  const hair = r.pick([C.plum1, C.brown0, C.grey1, C.grey0, C.orange]);
+  const hair = hints.old ? r.pick([C.grey1, C.grey1, C.cream]) : r.pick([C.plum1, C.brown0, C.grey1, C.grey0, C.orange]);
   const shirt = r.pick([C.navy, C.red1, C.teal1, C.grey0, C.plum3, C.blue]);
   const headRx = r.int(13, 16);
   const headRy = r.int(16, 19);
-  const top = r.pick(['bald', 'short', 'short', 'cap', 'cap', 'long'] as const);
-  const glasses = r.bool(0.45);
-  const lip = r.pick(['none', 'stache', 'stache', 'beard'] as const);
+  const top = hints.bun ? 'long' : hints.headphones ? r.pick(['bald', 'short'] as const) : r.pick(['bald', 'short', 'short', 'cap', 'cap', 'long'] as const);
+  const glasses = !hints.shades && r.bool(hints.old ? 0.8 : 0.45);
+  const lip = hints.bun ? 'none' : r.pick(['none', 'stache', 'stache', 'beard'] as const);
   const cy = 29;
 
   // Backdrop: monitor phosphor with faint scan rows.
@@ -106,5 +108,35 @@ export function drawFace(seed: number): PixelBuf {
     b.set(25, eyeY - 2, C.lcd, 12); // glint
     b.set(36, eyeY - 2, C.lcd, 12);
   }
+  if (hints.bun) {
+    b.ellipse(32, cy - headRy - 3, 6, 5, hair, 9, 3);
+    b.set(26, mouthY + 1, C.red2, 7); // lipstick corners
+    b.set(38, mouthY + 1, C.red2, 7);
+    b.rect(32 - headRx - 1, cy + 6, 2, 2, C.yellow, 8); // earrings
+    b.rect(32 + headRx, cy + 6, 2, 2, C.yellow, 8);
+  }
+  if (hints.shades) {
+    b.rect(22, eyeY - 3, 21, 2, C.black, 12);
+    b.rect(23, eyeY - 2, 8, 5, C.black, 12);
+    b.rect(34, eyeY - 2, 8, 5, C.black, 12);
+    b.line(24, eyeY - 1, 26, eyeY - 1, C.sky, 13);
+    b.line(35, eyeY - 1, 37, eyeY - 1, C.sky, 13);
+  }
+  if (hints.headphones) {
+    for (let x = 32 - headRx - 3; x <= 32 + headRx + 3; x++) {
+      const dx = (x - 32) / (headRx + 3);
+      b.rect(x, Math.round(cy - 2 - Math.sqrt(Math.max(0, 1 - dx * dx)) * (headRy + 4)), 1, 3, C.plum1, 12);
+    }
+    b.ellipse(32 - headRx - 1, cy + 1, 4, 6, C.red1, 11, 3);
+    b.ellipse(32 + headRx + 1, cy + 1, 4, 6, C.red1, 11, 3);
+  }
+  return b;
+}
+
+/** The default grey silhouette of an account with no photo. */
+function blankAvatar(b: PixelBuf): PixelBuf {
+  b.rect(0, 0, 64, 64, C.grey0, 0);
+  b.ellipse(32, 66, 24, 20, C.grey1, 2, 2);
+  b.ellipse(32, 27, 12, 14, C.grey1, 3, 2);
   return b;
 }

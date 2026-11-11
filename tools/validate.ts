@@ -1,0 +1,124 @@
+/**
+ * Content gate. Fails the build (exit 1) when a character or item is incomplete, so a new
+ * batch of content cannot ship with a hole in it. Run with `npm run validate`.
+ */
+import { ITEM_ART } from '../src/art/items.ts';
+import { ARCHETYPES, BUYER_WEIGHTS, SELLER_WEIGHTS, reactionFor } from '../src/content/archetypes.ts';
+import { ITEMS, STARTER_STOCK } from '../src/content/items.ts';
+import { PLAYER_LINES, TACTIC_LABELS } from '../src/content/lines/player.ts';
+import { BUYER_TACTICS, LINE_BUCKETS, SCENE_IDS, SELLER_TACTICS } from '../src/sim/types.ts';
+import type { Tactic } from '../src/sim/types.ts';
+
+const errors: string[] = [];
+const warns: string[] = [];
+const err = (m: string): void => { errors.push(m); };
+
+/** Longest answer that fits one row of the reply list ("> " plus text plus full stop). */
+const MAX_ANSWER = 36;
+/** Longest tactic name that still fits a reply button with a 3-digit price after it. */
+const MAX_LABEL = 9;
+const SLOTS = /\{(?!item\}|price\}|offer\}|kin\})/;
+
+const checkText = (where: string, text: string): void => {
+  if (text.trim().length === 0) err(`${where}: empty line`);
+  if (SLOTS.test(text)) err(`${where}: unknown slot in "${text}"`);
+  if (/[^\x20-\x7e]/.test(text)) err(`${where}: character outside the bitmap font in "${text}"`);
+};
+
+for (const [id, a] of Object.entries(ARCHETYPES)) {
+  const at = `archetype ${id}`;
+  if (a.id !== id) err(`${at}: id field says "${a.id}"`);
+  const tactics = a.role === 'seller' ? SELLER_TACTICS : BUYER_TACTICS;
+  for (const t of tactics) if (!reactionFor(id, t)) err(`${at}: no reaction for ${t}`);
+  for (const t of Object.keys(a.reactions)) if (!tactics.includes(t as never)) err(`${at}: reaction for ${t}, which a ${a.role} never sees`);
+  for (const bucket of LINE_BUCKETS) {
+    const lines = a.lines[bucket] ?? [];
+    if (lines.length === 0) err(`${at}: no lines for "${bucket}"`);
+    else if (lines.length < 2 && !['block', 'callback', 'hot', 'deal'].includes(bucket)) warns.push(`${at}: only one "${bucket}" line`);
+    lines.forEach((l) => checkText(`${at} ${bucket}`, l));
+  }
+  if (a.styles.length === 0) err(`${at}: no typing styles`);
+  if (a.bios.length === 0) err(`${at}: no bios`);
+  a.bios.forEach((l) => checkText(`${at} bio`, l));
+  for (const kind of ['hot', 'soft'] as const) {
+    if (a[kind].length === 0) err(`${at}: no ${kind} quirk`);
+    for (const q of a[kind]) {
+      if (!tactics.includes(q.tactic)) err(`${at}: ${kind} quirk on ${q.tactic}, which a ${a.role} never sees`);
+      checkText(`${at} ${q.id}`, q.hint);
+    }
+  }
+  for (const s of a.scenes) if (!SCENE_IDS.includes(s)) err(`${at}: unknown scene ${s}`);
+  if (a.role === 'seller' && !Object.values(ITEMS).some((i) => a.scenes.length === 0 || a.scenes.includes(i.scene))) err(`${at}: nothing to sell`);
+  if (a.patience[0] < 1 || a.patience[0] > a.patience[1]) err(`${at}: bad patience range`);
+  if (a.role === 'seller' && a.limitPct[1] > 1) err(`${at}: floor above the asking price`);
+
+  for (const q of a.questions) {
+    const w = `${at} question ${q.id}`;
+    checkText(w, q.ask);
+    Object.values(q.replies).forEach((l) => checkText(w, l));
+    const has = (r: string): boolean => q.answers.some((x) => x.rarity === r);
+    if (!has('common')) err(`${w}: needs a common answer, or a beginner has no right option`);
+    if (!has('wrong')) err(`${w}: needs a wrong answer`);
+    if (!has('insult')) err(`${w}: needs an insulting answer`);
+    if (q.answers.length > 6) err(`${w}: more than 6 answers will not fit`);
+    for (const ans of q.answers) {
+      checkText(w, ans.text);
+      if (ans.text.length > MAX_ANSWER) err(`${w}: answer "${ans.text}" is over ${MAX_ANSWER} characters`);
+    }
+  }
+  if (a.questionChance > 0 && a.questions.length === 0) err(`${at}: questionChance set with no questions`);
+  for (const t of a.tangents) {
+    [t.line, t.indulge, t.cut].forEach((l) => checkText(`${at} tangent ${t.id}`, l));
+    if (t.ticks < 1 || t.ticks > 16) err(`${at} tangent ${t.id}: ${t.ticks} ticks is out of range`);
+  }
+  for (const m of a.moves) {
+    if (m.lines.length === 0) err(`${at} move ${m.id}: no lines`);
+    m.lines.forEach((l) => checkText(`${at} move ${m.id}`, l));
+    if (m.chance <= 0 || m.chance > 1) err(`${at} move ${m.id}: chance out of range`);
+  }
+  const used = [...a.questions, ...a.tangents, ...a.moves].map((x) => x.id);
+  if (new Set(used).size !== used.length) err(`${at}: duplicate question/tangent/move id`);
+}
+
+for (const [id, w] of [...Object.entries(SELLER_WEIGHTS), ...Object.entries(BUYER_WEIGHTS)]) {
+  if (!ARCHETYPES[id]) err(`spawn weights name an unknown archetype "${id}"`);
+  if (w <= 0) err(`spawn weight for ${id} must be positive`);
+}
+for (const id of Object.keys(SELLER_WEIGHTS)) if (ARCHETYPES[id]?.role !== 'seller') err(`${id} is in SELLER_WEIGHTS but is not a seller`);
+for (const id of Object.keys(BUYER_WEIGHTS)) if (ARCHETYPES[id]?.role !== 'buyer') err(`${id} is in BUYER_WEIGHTS but is not a buyer`);
+for (const id of Object.keys(ARCHETYPES)) if (!(id in SELLER_WEIGHTS) && !(id in BUYER_WEIGHTS)) warns.push(`archetype ${id} never spawns`);
+
+for (const [id, item] of Object.entries(ITEMS)) {
+  if (item.id !== id) err(`item ${id}: id field says "${item.id}"`);
+  if (!ITEM_ART[item.art]) err(`item ${id}: no art "${item.art}"`);
+  else {
+    const buf = ITEM_ART[item.art]();
+    if (buf.w !== 32 || buf.ht !== 32) err(`item ${id}: art is ${buf.w}x${buf.ht}, expected 32x32`);
+    if (!buf.idx.some((c) => c >= 0)) err(`item ${id}: art is empty`);
+  }
+  if (item.value < 5 || item.value > 5000) err(`item ${id}: value $${item.value} is out of range`);
+  if (!SCENE_IDS.includes(item.scene)) err(`item ${id}: unknown scene`);
+  if (item.blurbs.length === 0) err(`item ${id}: no blurbs`);
+  item.blurbs.forEach((l) => checkText(`item ${id}`, l));
+  if (item.name.length > 12) err(`item ${id}: name is over 12 characters and will not fit the item card`);
+}
+for (const id of STARTER_STOCK) if (!ITEMS[id]) err(`starter stock names an unknown item "${id}"`);
+if (!Object.values(ITEMS).some((i) => i.size === 'S')) err('no size S item for freebies');
+
+for (const role of ['seller', 'buyer'] as const) {
+  const tactics: Tactic[] = [...(role === 'seller' ? SELLER_TACTICS : BUYER_TACTICS), 'accept', 'walk', 'report'];
+  for (const t of tactics) {
+    const lines = PLAYER_LINES[role][t] ?? [];
+    if (lines.length === 0) err(`player has no line for ${t} against a ${role}`);
+    lines.forEach((l) => checkText(`player ${role} ${t}`, l));
+    const label = TACTIC_LABELS[role][t];
+    const priced = ['lowball', 'fair', 'split', 'firm'].includes(t);
+    if (label.length > (priced ? 4 : MAX_LABEL)) err(`label "${label}" is too long for its button`);
+  }
+}
+
+for (const w of warns) console.log(`WARN  ${w}`);
+for (const e of errors) console.log(`ERROR ${e}`);
+console.log(`${Object.keys(ARCHETYPES).length} archetypes, ${Object.keys(ITEMS).length} items: ${errors.length} errors, ${warns.length} warnings`);
+// Throwing gives a non-zero exit without pulling in Node type definitions.
+if (errors.length) throw new Error(`content validation failed with ${errors.length} errors`);

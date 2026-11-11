@@ -4,7 +4,7 @@ import { Batch } from './render/batch.ts';
 import { PixelRenderer } from './render/pixel-renderer.ts';
 import type { Quality } from './render/pixel-renderer.ts';
 import { DeskScreen } from './screens/desk.ts';
-import { newGame } from './sim/game.ts';
+import { act, newGame, optionsFor, spawn } from './sim/game.ts';
 import { makeRandomSeedString } from './sim/prng.ts';
 import { Ui } from './ui/ui.ts';
 import type { Input } from './ui/ui.ts';
@@ -51,15 +51,18 @@ let last = performance.now();
 let frames = 0;
 let fps = 0;
 let fpsClock = 0;
+function runFrame(dt: number, now: number): void {
+  desk.update(dt);
+  renderer.render(now / 1000, dt);
+  input.clicked = false;
+  input.keys.length = 0;
+}
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   fpsClock += dt; frames++;
   if (fpsClock >= 1) { fps = frames / fpsClock; frames = 0; fpsClock = 0; }
-  desk.update(dt);
-  renderer.render(now / 1000, dt);
-  input.clicked = false;
-  input.keys.length = 0;
+  runFrame(dt, now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -72,5 +75,11 @@ Object.assign(window, {
     /** Click at 480x270 screen coordinates on the next frame. */
     click(x: number, y: number) { input.mx = x; input.my = y; input.clicked = true; },
     key(k: string) { input.keys.push(k); },
+    /** Run the game forward by hand. Bots use this: a hidden tab pauses requestAnimationFrame. */
+    advance(seconds: number) { for (let i = 0; i < Math.ceil(seconds * 60); i++) runFrame(1 / 60, performance.now()); },
+    /** Put a given archetype in front of you: game.spawn('gearEvangelist', 'speakers'). */
+    spawn: (archetype: string, item: string) => spawn(state, archetype, item),
+    options: (threadId: number) => optionsFor(state, state.threads.find((t) => t.id === threadId)!),
+    act: (threadId: number, key: string) => act(state, threadId, key),
   },
 });

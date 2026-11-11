@@ -2,20 +2,22 @@
 
 Engine: Vite + TypeScript + three.js (no other runtime libraries) - Repo: `C:\PFS\projects\still-available` - Vault note: TODO(joel): no project code or vault note assigned yet
 
-Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build state: step 1 of 7 done
-(the desk and one deal).
+Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build state: step 2 of 7 done
+(the negotiation brain and eight people).
 
 ## Run
 
 - `npm run dev` — http://localhost:5191 (strict port). `?seed=NAME` fixes the run, `?q=low|medium|high`
   picks the render preset, F2 cycles it.
-- `npm run test` — sim tests. `npm run typecheck`. `npm run build`.
+- `npm run test` — sim tests. `npm run validate` — content gate. `npm run typecheck`. `npm run build`.
 
 ## After every change
 
-Run `npm run typecheck` and `npm run test`, then play the changed feature in the browser.
+Run `npm run typecheck`, `npm run test` and `npm run validate`, then play the changed feature in the browser.
 `window.game` is the debug hook: `game.state`, `game.click(x, y)` and `game.key(k)` in 480x270 screen
-coordinates, `game.fps`, `game.desk.view`. Wait a second after an edit before driving the page: Vite
+coordinates, `game.fps`, `game.desk.view`, `game.spawn(archetype, item)`, `game.options(threadId)`.
+Drive it with `game.click(x, y); game.advance(seconds)`: a hidden preview tab pauses
+requestAnimationFrame, so clicks do not land until you advance, and screenshots lag a frame (wait 1s). Wait a second after an edit before driving the page: Vite
 reloads it and wipes the run.
 
 ## Rules of this codebase
@@ -23,7 +25,11 @@ reloads it and wipes the run.
 - `src/sim` is the only code that changes cash, time, mood or prices. It never imports three or
   anything from `src/render`, `src/ui`, `src/screens`. Screens read state and send commands.
 - Every random roll goes through `state.rng` (seeded). No `Math.random` in the sim.
-- Numbers live in `src/content/*.ts`, never in line banks or UI code.
+- Numbers live in `src/content`, never in UI code. One file per character in `src/content/people/`
+  holds that archetype's numbers and its lines; shared tables are in `archetypes.ts`.
+- Adding a character or item: add the file, register it in `archetypes.ts` / `items.ts` (and its
+  art in `src/art/items.ts`), then `npm run validate`. Item names are 12 characters at most, answer
+  texts 36, and only printable ASCII: the bitmap font has nothing else.
 - All art is made in code (`src/art`): `PixelBuf` holds a palette index and a height per pixel. Use
   only the 24 colours in `palette.ts`; the renderer snaps to them anyway. Text is drawn FLAT so it
   never dithers.
