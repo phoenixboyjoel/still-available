@@ -1,0 +1,25 @@
+{
+  "name": "still-available",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "STILL AVAILABLE? — a marketplace-flipping roguelike for the browser.",
+  "scripts": {
+    "dev": "vite --port 5191 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4191 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "validate": "tsx tools/validate.ts"
+  },
+  "dependencies": {
+    "three": "^0.171.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.171.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^2.1.9"
+  }
+}
