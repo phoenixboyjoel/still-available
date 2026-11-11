@@ -76,6 +76,7 @@ export function schedule(state: GameState, threadId: number, key: string): Meetu
 /** Why you cannot drive right now, or '' if you can. */
 export function driveBlock(state: GameState, zone: string): string {
   if (state.meeting) return 'you are in the middle of a meetup';
+  if (state.dive) return 'you are up to your elbows in a dumpster';
   if (state.zone === zone) return 'you are already here';
   if (state.tick >= TICKS_PER_DAY) return 'day is over';
   return '';
@@ -115,6 +116,7 @@ function unload(state: GameState): void {
 export function meetBlock(state: GameState, m: Meetup): string {
   if (m.state !== 'set') return 'it is over';
   if (state.meeting) return 'you are already with someone';
+  if (state.dive) return 'you are up to your elbows in a dumpster';
   if (m.day !== state.day) return 'that is tomorrow';
   if (state.zone !== m.zone) return m.pickup ? 'you need to be at home' : `you need to be in ${zoneName(m.zone)}`;
   const t = state.threads.find((x) => x.id === m.threadId);

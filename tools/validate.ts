@@ -4,11 +4,14 @@
  */
 import { ITEM_ART } from '../src/art/items.ts';
 import { ARCHETYPES, BUYER_WEIGHTS, SELLER_WEIGHTS, reactionFor } from '../src/content/archetypes.ts';
-import { DEFECTS, INTEREST, SHELF_SPACE, SIZE_UNITS } from '../src/content/flipping.ts';
+import { DEFECTS, INTEREST, SHELF_SPACE, SIZE_UNITS, TRUNK_SPACE } from '../src/content/flipping.ts';
 import { ITEMS, STARTER_STOCK } from '../src/content/items.ts';
 import { MEET_LINES, MEET_NOTES, STAY_OFFERS } from '../src/content/lines/meetup.ts';
 import { PLAYER_LINES, TACTIC_LABELS } from '../src/content/lines/player.ts';
 import { HOME, ROADS, SLOT_TICKS, ZONES } from '../src/content/town.ts';
+import { DIVE, FRAGILE, ITEM_SHAPES, JUNK, JUNK_WEIGHTS, SUNDAY_RULES, WEEKEND_NOTES } from '../src/content/weekend.ts';
+import type { Cells } from '../src/content/weekend.ts';
+import { rotated } from '../src/sim/dive.ts';
 import { BUYER_TACTICS, CATEGORIES, LINE_BUCKETS, SCENE_IDS, SELLER_TACTICS } from '../src/sim/types.ts';
 import type { Tactic } from '../src/sim/types.ts';
 
@@ -187,6 +190,39 @@ for (const [id, lines] of Object.entries(STAY_OFFERS)) {
   lines.forEach((l) => checkText(`stay offer ${id}`, l));
 }
 if (SLOT_TICKS.some((t, i) => t <= (SLOT_TICKS[i - 1] ?? 0) || t >= 56)) err('slot ticks must rise and fall inside the day');
+
+// Step 5: the weekend.
+if (!ZONES.some((z) => z.id === DIVE.zone) || DIVE.zone === HOME) err('the bins must be in a zone that is not home');
+if (DIVE.trunkCols !== TRUNK_SPACE) err('the trunk grid must have one column per unit of trunk space');
+const fitsGrid = (cells: Cells, cols: number, rows: number): boolean =>
+  [0, 1, 2, 3].some((r) => rotated(cells, r).every(([x, y]) => x < cols && y < rows));
+for (const [size, shapes] of Object.entries(ITEM_SHAPES) as ['S' | 'M', Cells[]][]) {
+  shapes.forEach((cells, i) => {
+    const at = `item shape ${size}${i}`;
+    // This is what keeps a packed trunk inside its four units.
+    if (cells.length !== DIVE.trunkRows * SIZE_UNITS[size]) err(`${at}: must cover ${DIVE.trunkRows * SIZE_UNITS[size]} squares`);
+    if (new Set(cells.map((c) => c.join())).size !== cells.length) err(`${at}: repeats a square`);
+    if (!fitsGrid(cells, DIVE.trunkCols, DIVE.trunkRows)) err(`${at}: does not fit in the trunk any way up`);
+  });
+}
+for (const [id, j] of Object.entries(JUNK)) {
+  const at = `junk ${id}`;
+  checkText(at, j.name);
+  checkText(at, j.pulled);
+  if (j.name.length > 14) err(`${at}: name is over 14 characters`);
+  if (j.weight < 1 || j.weight > 3) err(`${at}: weight ${j.weight} is out of range`);
+  if (!(JUNK_WEIGHTS[id] > 0)) err(`${at}: never turns up`);
+  for (const cells of j.shapes) if (!cells.every(([x, y]) => x < DIVE.cols && y < DIVE.rows)) err(`${at}: a shape is bigger than the bins`);
+}
+for (const id of Object.keys(JUNK_WEIGHTS)) if (!JUNK[id]) err(`junk weight for unknown junk ${id}`);
+if (!JUNK.bag) err('there must be a bag for the raccoon to live in');
+for (const c of FRAGILE) if (!CATEGORIES.includes(c)) err(`fragile category ${c} does not exist`);
+if (DIVE.guard[0] > DIVE.guard[1] || DIVE.guard[0] < 4) err('guard patience range is wrong');
+if (DIVE.stamina < 4 || DIVE.ticks < 1 || DIVE.ticks > 40) err('dive stamina or length is out of range');
+for (const k of ['raccoonChance', 'relicChance'] as const) if (DIVE[k] < 0 || DIVE[k] > 1) err(`dive ${k} is not a chance`);
+if (Object.values(ITEMS).filter((i) => i.size !== 'L').length < DIVE.items[1]) err('not enough small and medium items to fill the bins');
+if (SUNDAY_RULES.workMul <= 0 || SUNDAY_RULES.workMul > 1 || SUNDAY_RULES.feedMul <= 0 || SUNDAY_RULES.feedMul > 1) err('Sunday rules must be shares');
+Object.entries(WEEKEND_NOTES).forEach(([k, l]) => checkText(`weekend note ${k}`, l));
 
 for (const w of warns) console.log(`WARN  ${w}`);
 for (const e of errors) console.log(`ERROR ${e}`);

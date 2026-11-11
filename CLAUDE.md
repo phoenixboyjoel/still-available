@@ -2,8 +2,8 @@
 
 Engine: Vite + TypeScript + three.js (no other runtime libraries) - Repo: `C:\PFS\projects\still-available` - Vault note: TODO(joel): no project code or vault note assigned yet
 
-Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build state: step 4 of 7 done
-(reply deadlines, a town map with driving time, meetups with door events, an end-of-day summary).
+Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build state: step 5 of 7 done
+(Saturday's dumpster dive and trunk packing, Sunday's half-time work; rent, relics and saving are step 6).
 
 ## Run
 
@@ -17,7 +17,9 @@ Run `npm run typecheck`, `npm run test` and `npm run validate`, then play the ch
 `window.game` is the debug hook: `game.state`, `game.click(x, y)` and `game.key(k)` in 480x270 screen
 coordinates, `game.fps`, `game.desk.view`, `game.spawn(archetype, item)`, `game.options(threadId)`, `game.price(uid, n)`,
 `game.flip(uid, 'clean')`, `game.work(uid)`, `game.worth(item)`, `game.slots(threadId)`,
-`game.schedule(threadId, 'asap')`, `game.drive(zone)`, `game.meet(meetupId)`, `game.meetOptions()`, `game.meetAct(key)`.
+`game.schedule(threadId, 'asap')`, `game.drive(zone)`, `game.meet(meetupId)`, `game.meetOptions()`, `game.meetAct(key)`,
+`game.sleep()` (skip to tomorrow), `game.dive()`, `game.pile()`, `game.pull(id)`, `game.shoo()`, `game.leave()`,
+`game.place(id, x, y, rot)`, `game.pack()`.
 Drive it with `game.click(x, y); game.advance(seconds)`: a hidden preview tab pauses
 requestAnimationFrame, so clicks do not land until you advance, and screenshots lag a frame (wait 1s). Wait a second after an edit before driving the page: Vite
 reloads it and wipes the run.
@@ -36,6 +38,10 @@ reloads it and wipes the run.
   `closeNow()` to skip it. Town numbers are in `src/content/town.ts`, in-person lines in
   `src/content/lines/meetup.ts`. Item maths (worth, what you can see, space, interest) is in `src/sim/stock.ts`; its numbers
   are in `src/content/flipping.ts`.
+- The weekend is `src/sim/dive.ts` (the pile, pulling, packing) drawn by `src/screens/dive.ts`; its numbers,
+  junk and lines are in `src/content/weekend.ts`. An item's footprint covers three squares per unit of
+  its size, which is what keeps a packed trunk inside `TRUNK_SPACE`; the validator checks it. A relic dug
+  out of the bins only bumps `state.trinkets` until step 6 gives relics something to do.
 - Adding a character or item: add the file, register it in `archetypes.ts` / `items.ts` (and its
   art in `src/art/items.ts`), then `npm run validate`. Item names are 12 characters at most, answer
   texts 36, and only printable ASCII: the bitmap font has nothing else.

@@ -4,14 +4,17 @@ import { ARCHETYPES } from '../content/archetypes.ts';
 import { CONDITION_LABEL, STAT_HINTS, STAT_LABELS } from '../content/flipping.ts';
 import { ITEMS } from '../content/items.ts';
 import { HOME, ROADS, ZONES } from '../content/town.ts';
+import { DIVE, SATURDAY } from '../content/weekend.ts';
 import { AMBIENT, Batch, FLAT, RELIEF } from '../render/batch.ts';
 import type { PixelRenderer } from '../render/pixel-renderer.ts';
+import { diveBlock, startDive } from '../sim/dive.ts';
 import { act, canMove, clockText, dayOver, flip, flipOptions, moveItem, nextDay, openThread, optionsFor, setPrice, wait } from '../sim/game.ts';
 import { agenda, drive, driveBlock, meetAct, meetBlock, meetOptions, meetupFor, reachable, schedule, slotOptions, startMeeting, travelTicks, zoneName } from '../sim/meetup.ts';
 import { SPACE, describe, guess, interest, quality, sight, spaceUsed } from '../sim/stock.ts';
 import { DAY_NAMES, STAT_IDS, TICKS_PER_DAY } from '../sim/types.ts';
 import type { GameState, ItemState, Meetup, Outcome, OwnedItem, Person, TacticOption, Thread, Tone } from '../sim/types.ts';
 import { Ui, wrap } from '../ui/ui.ts';
+import { DiveView } from './dive.ts';
 
 const LEFT = { x: 6, w: 84 };
 const MID = { x: 96, w: 254 };
@@ -28,7 +31,7 @@ const TONE_COLOUR: Record<Tone, number> = { plain: C.grey0, good: C.teal0, bad: 
 const FEED_ROWS = 4;
 const QUALITY_WORDS = ['BARE', 'OK', 'GOOD', 'GREAT'];
 
-type Page = 'feed' | 'inbox' | 'chat' | 'profile' | 'stock' | 'item' | 'map' | 'meet';
+type Page = 'feed' | 'inbox' | 'chat' | 'profile' | 'stock' | 'item' | 'map' | 'meet' | 'dive';
 interface Compose { thread: number; option: TacticOption; typed: number }
 
 /** The desk: status column, fake browser, portrait monitor, thread tabs. */
@@ -45,8 +48,11 @@ export class DeskScreen {
   private revealAt = 0;
   private waitStart = 0;
   private time = 0;
+  private diveView: DiveView;
 
-  constructor(private state: GameState, private ui: Ui, private batch: Batch, private renderer: PixelRenderer) {}
+  constructor(private state: GameState, private ui: Ui, private batch: Batch, private renderer: PixelRenderer) {
+    this.diveView = new DiveView(ui, batch);
+  }
 
   /** For the debug hook and bots. */
   get view() { return { page: this.page, activeThread: this.activeThread, activeItem: this.activeItem, composing: this.compose !== null }; }
@@ -108,6 +114,8 @@ export class DeskScreen {
       this.compose = null;
       this.shown.set(meeting.threadId, this.thread()?.log.length ?? 0);
     } else if (this.page === 'meet') this.page = 'map';
+    if (this.state.dive) { this.page = 'dive'; this.compose = null; }
+    else if (this.page === 'dive') this.page = 'map';
     const t = this.thread();
     if (t && this.page === 'chat' && (this.shown.get(t.id) ?? 0) < t.log.length && this.time >= this.revealAt) {
       this.shown.set(t.id, t.log.length);
@@ -213,12 +221,13 @@ export class DeskScreen {
     b.rect(x + 3, 9, w - 6, 13, C.red0);
     ui.label('PALBOOK BAZAAR', x + 6, 12, C.orange);
     ui.lcd(x + 96, 10, w - 102, 11, C.cream);
-    const url = { feed: 'bazaar', inbox: 'inbox', chat: 'inbox/chat', profile: 'people', stock: 'selling', item: 'selling/item', map: 'maps', meet: 'maps/here' }[this.page];
+    const url = { feed: 'bazaar', inbox: 'inbox', chat: 'inbox/chat', profile: 'people', stock: 'selling', item: 'selling/item', map: 'maps', meet: 'maps/here', dive: 'maps/bins' }[this.page];
     ui.label(`palbook.biz/${url}`, x + 100, 12, C.grey0);
     b.rect(x + 3, 23, w - 6, 208, C.black);
     b.rect(x + 4, 24, w - 8, 206, C.lcd);
 
     if (this.page === 'meet') { this.drawMeet(); return; }
+    if (this.page === 'dive') { this.diveView.draw(this.state, this.time, (g) => this.itemHint(g, true)); return; }
     if (dayOver(this.state) && this.page !== 'profile') { this.drawDayOver(); return; }
     if (this.page === 'feed') this.drawFeed();
     else if (this.page === 'inbox') this.drawInbox();
@@ -287,6 +296,7 @@ export class DeskScreen {
       if (z.id === HOME) b.rect(zx - 2, zy - 2, 5, 5, C.cream, FLAT);
       ui.labelCentre(z.name, zx - 40, 80, zy + 8, C.plum1);
       if (due.length) { b.rect(zx + 5, zy - 11, 7, 9, C.black); b.rect(zx + 6, zy - 10, 5, 7, C.yellow, FLAT); ui.label('!', zx + 6, zy - 10, C.red1); }
+      if (z.id === DIVE.zone && state.day % 7 === SATURDAY && state.divedOn !== state.day) { b.rect(zx + 5, zy + 1, 9, 7, C.black); b.rect(zx + 6, zy + 2, 7, 5, C.teal1, FLAT); b.rect(zx + 6, zy + 2, 7, 1, C.teal3, FLAT); }
       if (z.id === state.zone && Math.floor(this.time * 2) % 2 === 0) { b.rect(zx - 12, zy - 3, 7, 5, C.black); b.rect(zx - 11, zy - 2, 5, 3, C.red2, FLAT); }
       if (hot) {
         const block = driveBlock(state, z.id);
@@ -298,8 +308,29 @@ export class DeskScreen {
 
     ui.label('MEETUPS', x, 168, C.teal1);
     const list = agenda(state);
-    if (list.length === 0) ui.label('None booked. Agree a price in a chat first.', x, 180, C.teal0);
-    list.slice(0, 3).forEach((m, i) => this.drawAgendaRow(m, x, 178 + i * 17, w));
+    if (list.length === 0) ui.label('None booked. Agree a price in a chat.', x, 180, C.teal0);
+    const bins = state.day % 7 === SATURDAY && state.divedOn !== state.day;
+    if (bins) this.drawBinsRow(x, 178, w);
+    list.slice(0, bins ? 2 : 3).forEach((m, i) => this.drawAgendaRow(m, x, 178 + (i + (bins ? 1 : 0)) * 17, w));
+  }
+
+  /** Saturday only: the dumpsters, listed with the meetups. */
+  private drawBinsRow(x: number, y: number, w: number): void {
+    const { ui, batch: b, state } = this;
+    b.rect(x, y, w, 16, C.black);
+    b.rect(x + 1, y + 1, w - 2, 14, C.yellow);
+    ui.label('SAT', x + 4, y + 4, C.plum1);
+    ui.label(zoneName(DIVE.zone), x + 28, y + 4, C.teal0);
+    ui.label('THE BINS', x + 114, y + 4, C.plum1);
+    const hours = `${(DIVE.ticks * 15) / 60} hours`;
+    if (ui.over(x, y, w - 62, 16)) ui.hint = `The dumpsters are full. Dig through them for free stock. Takes ${hours}. Once today.`;
+    const block = diveBlock(state);
+    if (block === '') {
+      if (ui.button(x + w - 60, y + 1, 58, 14, 'DIVE IN', true, `Climb in. Takes ${hours} of the day.`)) startDive(state);
+    } else if (state.zone !== DIVE.zone && driveBlock(state, DIVE.zone) === '') {
+      const mins = travelTicks(state, state.zone, DIVE.zone) * 15;
+      if (ui.button(x + w - 60, y + 1, 58, 14, `GO ${mins}M`, true, `Drive to ${zoneName(DIVE.zone)}. ${mins} minutes.`)) drive(state, DIVE.zone);
+    } else ui.button(x + w - 60, y + 1, 58, 14, 'LATER', false, `Not now: ${block}.`);
   }
 
   private drawAgendaRow(m: Meetup, x: number, y: number, w: number): void {
@@ -692,6 +723,7 @@ export class DeskScreen {
     const x = RIGHT.x, w = RIGHT.w;
     const t = this.page === 'chat' || this.page === 'profile' || this.page === 'meet' ? this.thread() : null;
     const mine = this.page === 'item' ? this.owned() : null;
+    const dug = this.page === 'dive' ? this.diveView.hover : null;
     ui.redPanel(x, 6, w, 14);
     ui.labelCentre(t ? t.person.name.toUpperCase() : 'NO SIGNAL', x, w, 10, C.cream);
 
@@ -731,16 +763,22 @@ export class DeskScreen {
       ui.label(ITEMS[mine.itemId].name.slice(0, 12), x + 42, 116, C.plum1);
       ui.label('YOURS', x + 42, 128, C.teal0);
       ui.label(mine.price === null ? 'NOT LISTED' : `LISTED $${mine.price}`.slice(0, 12), x + 42, 138, C.red1);
-    } else ui.labelCentre('pick a listing', x, w, 128, C.teal0);
+    } else if (dug) {
+      b.sprite(ITEMS[dug.itemId].art, x + 6, 116, RELIEF);
+      ui.label(ITEMS[dug.itemId].name.slice(0, 12), x + 42, 116, C.plum1);
+      ui.label('IN THE BINS', x + 42, 128, C.teal0);
+      ui.label(`SIZE ${ITEMS[dug.itemId].size}`, x + 42, 138, C.red1);
+    } else ui.labelCentre(this.page === 'dive' ? 'free to a good home' : 'pick a listing', x, w, 128, C.teal0);
 
     ui.redPanel(x, 157, w, 107);
     ui.lcd(x + 5, 162, w - 10, 97, C.teal3);
     if (ui.hint) { wrap(ui.hint, 17).slice(0, 9).forEach((l, i) => ui.label(l, x + 9, 167 + i * 10, C.plum1)); return; }
     // Nothing under the mouse: the notice board. Today's news, newest first.
     const today = state.news.filter((n) => n.day === state.day).reverse();
-    if (t || today.length === 0) {
+    if (t || today.length === 0 || this.page === 'dive') {
       const nothingUp = state.inventory.length > 0 && state.inventory.every((o) => o.price === null);
-      const idle = this.page === 'meet' ? 'Hover a choice to see what it means.' : t ? 'Hover a reply to read what you would say.'
+      const idle = this.page === 'dive' ? (state.dive?.phase === 'pack' ? 'Pick a thing up, then click a spot in the trunk. R turns it.' : 'Click a thing to pull it out. Hover first: what is lying on it makes it cost more.')
+        : this.page === 'meet' ? 'Hover a choice to see what it means.' : t ? 'Hover a reply to read what you would say.'
         : nothingUp ? 'Nobody knows you are selling. Open STOCK, pick something and list it.'
           : 'Rent is due Sunday. Buy low, sell high, and check your inbox.';
       wrap(idle, 17).slice(0, 9).forEach((l, i) => ui.label(l, x + 9, 167 + i * 10, C.plum1));

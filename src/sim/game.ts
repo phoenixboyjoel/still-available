@@ -3,6 +3,7 @@ import { FLIP_TICKS, HUSTLE_SAVING } from '../content/flipping.ts';
 import { ITEMS, SCENE_LABELS, STARTER_STOCK } from '../content/items.ts';
 import { PLAYER_OPEN } from '../content/lines/player.ts';
 import { HOME } from '../content/town.ts';
+import { SATURDAY, SUNDAY, SUNDAY_RULES, WEEKEND_NOTES } from '../content/weekend.ts';
 import { meetupFor, schedule } from './meetup.ts';
 import { applyStyle, maybeDigress, openingLine, roundPrice, step, tacticOptions } from './negotiation.ts';
 import type { Said } from './negotiation.ts';
@@ -47,8 +48,9 @@ function rollFeed(state: GameState): void {
   };
   const tip = state.contacts.find((c) => c.standing === 'realOne' && !c.tipped && ARCHETYPES[c.archetype].role === 'seller');
   if (tip) { tip.tipped = true; add(tip.archetype, tip); }
+  const size = state.day % 7 === SUNDAY ? Math.max(1, Math.round(FEED_SIZE * SUNDAY_RULES.feedMul)) : FEED_SIZE;
   let tries = 0;
-  while (state.listings.length < FEED_SIZE && tries++ < FEED_SIZE * 4) add(weighted(rng, SELLER_WEIGHTS));
+  while (state.listings.length < size && tries++ < FEED_SIZE * 4) add(weighted(rng, SELLER_WEIGHTS));
 }
 
 export function newGame(seed: string): GameState {
@@ -72,6 +74,9 @@ export function newGame(seed: string): GameState {
     meetups: [],
     meeting: null,
     ledger: newLedger(START_CASH),
+    dive: null,
+    divedOn: -1,
+    trinkets: 0,
     nextId: 1,
   };
   // The box of junk: sound enough, but nobody has wiped it down in years.
@@ -94,7 +99,7 @@ export function clockText(tick: number): string {
 /** Let time go by doing nothing. Buyers still write. Stops at the end of the day. */
 export function wait(state: GameState, ticks: number): boolean {
   const n = Math.min(ticks, TICKS_PER_DAY - state.tick);
-  if (n <= 0 || state.meeting) return false;
+  if (n <= 0 || state.meeting || state.dive) return false;
   advance(state, n);
   return true;
 }
@@ -176,7 +181,8 @@ export interface FlipOption {
 
 /** The work you can put into an item you own. */
 export function flipOptions(state: GameState, o: OwnedItem): FlipOption[] {
-  const save = 1 - HUSTLE_SAVING * state.stats.hustle.level;
+  // Sunday is for this: everything takes half the time.
+  const save = (1 - HUSTLE_SAVING * state.stats.hustle.level) * (state.day % 7 === SUNDAY ? SUNDAY_RULES.workMul : 1);
   const cost = (ticks: number): number => Math.max(1, Math.round(ticks * save));
   const scene = ITEMS[o.itemId].scene;
   const out: FlipOption[] = [];
@@ -254,6 +260,7 @@ export function moveItem(state: GameState, uid: number, where: OwnedItem['where'
  */
 export function nextDay(state: GameState): void {
   state.meeting = null;
+  state.dive = null;
   for (const m of state.meetups) if (m.state === 'set' && m.day <= state.day) missMeetup(state, m);
   for (const t of state.threads) {
     if (t.outcome === 'agreed' && !meetupFor(state, t.id)) schedule(state, t.id, 'tomorrow');
@@ -273,6 +280,8 @@ export function nextDay(state: GameState): void {
   }
   state.ledger = newLedger(state.cash);
   rollFeed(state);
+  if (state.day % 7 === SATURDAY) news(state, WEEKEND_NOTES.saturday, 'rare');
+  if (state.day % 7 === SUNDAY) news(state, WEEKEND_NOTES.sunday, 'rare');
 }
 
 /**

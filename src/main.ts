@@ -4,7 +4,8 @@ import { Batch } from './render/batch.ts';
 import { PixelRenderer } from './render/pixel-renderer.ts';
 import type { Quality } from './render/pixel-renderer.ts';
 import { DeskScreen } from './screens/desk.ts';
-import { act, flip, flipOptions, newGame, optionsFor, setPrice, spawn } from './sim/game.ts';
+import { finishPacking, leaveDive, place, pull, pullInfo, shoo, startDive } from './sim/dive.ts';
+import { act, flip, flipOptions, newGame, nextDay, optionsFor, setPrice, spawn } from './sim/game.ts';
 import { agenda, drive, meetAct, meetOptions, schedule, slotOptions, startMeeting } from './sim/meetup.ts';
 import { makeRandomSeedString } from './sim/prng.ts';
 import { worth } from './sim/stock.ts';
@@ -97,5 +98,15 @@ Object.assign(window, {
     meet: (meetupId: number) => startMeeting(state, meetupId),
     meetOptions: () => meetOptions(state),
     meetAct: (key: string) => meetAct(state, key),
+    /** Saturday: game.dive(), game.pile(), game.pull(id), game.shoo(), game.leave(), game.place(id, x, y, rot), game.pack(). */
+    dive: () => startDive(state),
+    pile: () => (state.dive?.pile ?? []).map((p) => ({ id: p.id, kind: p.kind, what: p.goods?.itemId ?? p.junk, z: p.z, cells: p.cells, ...pullInfo(state, p.id) })),
+    pull: (id: number) => pull(state, id),
+    shoo: () => shoo(state),
+    leave: () => leaveDive(state),
+    place: (id: number, x: number, y: number, rot = 0) => place(state, id, x, y, rot),
+    pack: () => finishPacking(state),
+    /** Skip to tomorrow morning, for getting to the weekend. */
+    sleep: () => nextDay(state),
   },
 });

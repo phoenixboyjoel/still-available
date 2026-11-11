@@ -327,6 +327,47 @@ export interface OwnedItem extends ItemState {
   asks: number;
 }
 
+/** One thing in the dumpster. `cells` are the grid squares it covers; `z` is how deep (0 = bottom). */
+export interface Piece {
+  id: number;
+  kind: 'item' | 'junk' | 'glass' | 'relic';
+  /** Which kind of junk, for a junk piece. */
+  junk: string | null;
+  goods: ItemState | null;
+  cells: [number, number][];
+  z: number;
+  weight: number;
+  fragile: boolean;
+  /** A raccoon lives in this one. */
+  nest: boolean;
+}
+
+/** Something you rescued, waiting to be packed. `at` is where its shape sits in the trunk grid. */
+export interface Rescued {
+  id: number;
+  goods: ItemState;
+  rot: number;
+  at: [number, number] | null;
+}
+
+/** Saturday's dumpster dive, while it is happening. */
+export interface Dive {
+  phase: 'dig' | 'pack';
+  pile: Piece[];
+  stamina: number;
+  maxStamina: number;
+  /** Noise made so far, and how much the guard puts up with. */
+  heat: number;
+  limit: number;
+  raccoon: { x: number; y: number; state: 'hidden' | 'out' | 'gone' } | null;
+  haul: Rescued[];
+  /** You dug out a relic. */
+  trinket: boolean;
+  caught: boolean;
+  /** What just happened, newest last. */
+  said: { text: string; tone: Tone }[];
+}
+
 export type StatId = 'charm' | 'eye' | 'hustle';
 export const STAT_IDS: StatId[] = ['charm', 'eye', 'hustle'];
 
@@ -368,6 +409,11 @@ export interface GameState {
   meetups: Meetup[];
   meeting: Meeting | null;
   ledger: Ledger;
+  dive: Dive | null;
+  /** The last day you went through the bins, or -1. */
+  divedOn: number;
+  /** Relics dug out of the bins and not yet claimed. */
+  trinkets: number;
   nextId: number;
 }
 
