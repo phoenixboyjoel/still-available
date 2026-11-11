@@ -263,6 +263,8 @@ export interface Ledger {
   missed: number;
   /** Ticks spent driving. */
   driven: number;
+  /** Scam accounts reported. Only the first few a day earn Rep. */
+  reports: number;
 }
 
 export interface Listing {
@@ -460,4 +462,6 @@ export interface HaggleContext {
   room: boolean;
   /** Multiplier on the ground they give, from relics. */
   concede: number;
+  /** Whether reporting a scammer still earns Rep today. */
+  reportPays: boolean;
 }

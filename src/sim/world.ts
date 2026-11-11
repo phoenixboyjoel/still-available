@@ -24,7 +24,7 @@ export function weighted(rng: PRNG, weights: Record<string, number>): string {
 }
 
 export function newLedger(cash: number): Ledger {
-  return { startCash: cash, bought: 0, sold: 0, spent: 0, earned: 0, noShows: 0, missed: 0, driven: 0 };
+  return { startCash: cash, bought: 0, sold: 0, spent: 0, earned: 0, noShows: 0, missed: 0, driven: 0, reports: 0 };
 }
 
 /**

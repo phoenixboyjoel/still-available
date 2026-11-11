@@ -258,7 +258,8 @@ export function step(thread: Thread, opt: TacticOption, rng: PRNG, ctx: HaggleCo
   const tactic = opt.key as Tactic;
 
   if (tactic === 'report') {
-    if (arch.scam) { out.rep = 1; return close('reported', null, 'Palbook removed the account. Rep +1.', 'good'); }
+    if (arch.scam && ctx.reportPays) { out.rep = 1; return close('reported', null, 'Palbook removed the account. Rep +1.', 'good'); }
+    if (arch.scam) return close('reported', null, 'Palbook removed the account.', 'good');
     out.rep = -1;
     return close('blocked', 'block', 'False report. Rep -1.', 'bad');
   }

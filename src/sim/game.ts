@@ -3,7 +3,7 @@ import { FLIP_TICKS, HUSTLE_SAVING } from '../content/flipping.ts';
 import { ITEMS, SCENE_LABELS, STARTER_STOCK } from '../content/items.ts';
 import { LANDLORD_NAME, LANDLORD_TEXTS } from '../content/lines/landlord.ts';
 import { PLAYER_OPEN } from '../content/lines/player.ts';
-import { RENT, START_CASH } from '../content/run.ts';
+import { RENT, REPORT_REP_PER_DAY, START_CASH } from '../content/run.ts';
 import { HOME } from '../content/town.ts';
 import { SATURDAY, SUNDAY, SUNDAY_RULES, WEEKEND_NOTES } from '../content/weekend.ts';
 import { meetupFor, schedule } from './meetup.ts';
@@ -139,6 +139,7 @@ function contextFor(state: GameState, thread: Thread): HaggleContext {
     issue: buying && thread.goods ? issues(state, thread.goods)[0] ?? null : null,
     room: !buying || roomFor(state, thread.itemId) !== null,
     concede: relicMul(state, 'concedeMul'),
+    reportPays: state.ledger.reports < REPORT_REP_PER_DAY,
   };
 }
 
@@ -165,6 +166,7 @@ export function act(state: GameState, threadId: number, key: string): boolean {
   advance(state, res.ticks);
   for (const s of res.said) say(state, thread, s);
   state.rep += res.rep;
+  if (thread.outcome === 'reported') state.ledger.reports += 1;
   if (res.xp) gainScene(state, thread, res.xp.scene, res.xp.amount);
   if (key === 'indulge') gainStat(state, thread, 'charm', 1);
   if (key === 'flaw') gainStat(state, thread, 'eye', 1);
@@ -273,7 +275,7 @@ function landlordText(state: GameState): void {
 export function foldLedger(state: GameState): void {
   const t = state.totals, l = state.ledger;
   t.bought += l.bought; t.sold += l.sold; t.spent += l.spent; t.earned += l.earned;
-  t.noShows += l.noShows; t.missed += l.missed; t.driven += l.driven;
+  t.noShows += l.noShows; t.missed += l.missed; t.driven += l.driven; t.reports += l.reports;
   state.ledger = newLedger(state.cash);
 }
 

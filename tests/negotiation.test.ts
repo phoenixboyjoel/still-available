@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARCHETYPES, RARITY_REAL } from '../src/content/archetypes.ts';
+import { REPORT_REP_PER_DAY } from '../src/content/run.ts';
 import { act, closeNow, newGame, nextDay, optionsFor, spawn, START_CASH } from '../src/sim/game.ts';
 import { PRNG } from '../src/sim/prng.ts';
 import type { GameState, Thread } from '../src/sim/types.ts';
@@ -138,6 +139,18 @@ describe('negotiation', () => {
     const rep = play('S2', 'scammer', ['report']);
     expect(rep.t.outcome).toBe('reported');
     expect(rep.state.rep).toBe(1);
+    // Only the first report of the day is worth a point; the next morning it is again.
+    const farm = newGame('S4');
+    const report = (): Thread => { const t = spawn(farm, 'scammer', 'lamp'); act(farm, t.id, 'report'); return t; };
+    expect(report().outcome).toBe('reported');
+    expect(farm.rep).toBe(REPORT_REP_PER_DAY);
+    const second = report();
+    expect(second.outcome).toBe('reported');
+    expect(second.log[second.log.length - 1].text).not.toContain('Rep');
+    expect(farm.rep).toBe(REPORT_REP_PER_DAY);
+    nextDay(farm);
+    report();
+    expect(farm.rep).toBe(REPORT_REP_PER_DAY + 1);
     const wrong = play('S3', 'lowballer', ['report']);
     expect(wrong.t.outcome).toBe('blocked');
     expect(wrong.state.rep).toBe(-1);
