@@ -85,6 +85,7 @@ export function newGame(seed: string): GameState {
     dive: null,
     divedOn: -1,
     relics: [],
+    upgrades: {},
     offer: null,
     phase: 'play',
     weeksPaid: 0,
@@ -217,7 +218,7 @@ export function flipOptions(state: GameState, o: OwnedItem): FlipOption[] {
   if (!o.title) add('title', 'NEW TITLE', FLIP_TICKS.title, 0, 'Write a title people actually search for. More people message.');
   for (const id of o.defects) {
     const d = defectDef(o.itemId, id);
-    if (d) add(`fix:${id}`, `FIX ${d.short}`, d.ticks * relicMul(state, 'repairMul'), partsCost(o.itemId, d.parts), `Repair ${d.label}. It is worth more with that gone.`, d.level);
+    if (d) add(`fix:${id}`, `FIX ${d.short}`, d.ticks * relicMul(state, 'repairMul'), partsCost(state, o.itemId, d.parts), `Repair ${d.label}. It is worth more with that gone.`, d.level);
   }
   return out;
 }

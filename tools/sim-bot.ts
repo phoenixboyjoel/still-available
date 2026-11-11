@@ -11,6 +11,7 @@ import { ARCHETYPES, RARITY_REAL } from '../src/content/archetypes.ts';
 import { ITEMS } from '../src/content/items.ts';
 import { RENT } from '../src/content/run.ts';
 import { HOME, MEET } from '../src/content/town.ts';
+import { UPGRADES } from '../src/content/upgrades.ts';
 import { DIVE, SATURDAY } from '../src/content/weekend.ts';
 import { diveBlock, finishPacking, known, leaveDive, place, pull, pullInfo, shoo, shooBlock, startDive, trunkCols } from '../src/sim/dive.ts';
 import { act, flip, flipOptions, newGame, openThread, optionsFor, setPrice, wait } from '../src/sim/game.ts';
@@ -18,6 +19,7 @@ import { agenda, drive, meetAct, meetBlock, meetOptions, schedule, slotOptions, 
 import { guess, inspect, roomFor } from '../src/sim/stock.ts';
 import { DAY_NAMES, TICKS_PER_DAY } from '../src/sim/types.ts';
 import type { GameState, ItemState, Thread } from '../src/sim/types.ts';
+import { buyUpgrade, nextUpgrade, upgradeBlock } from '../src/sim/upgrades.ts';
 import { endDay, takeRelic } from '../src/sim/week.ts';
 
 /** How a bot plays. These are its habits, not game numbers. */
@@ -47,6 +49,11 @@ interface Policy {
   listen: number;
   /** Relics it wants, best first. Anything not named, it takes the first one offered. */
   relics: string[];
+  /** Upgrades it wants, best first; empty means whichever is cheapest. */
+  upgrades: string[];
+  /** It only buys one if this share of the rent is still in hand afterwards, and only on these days of the week (0 is Monday). */
+  upgradeKeep: number;
+  upgradeDays: [number, number];
 }
 
 const CAREFUL: Policy = {
@@ -55,6 +62,8 @@ const CAREFUL: Policy = {
   buyOrder: ['flatter', 'flaw', 'fair', 'cashNow', 'split', 'sob', 'firm', 'stall'],
   sellOrder: { '*': ['fair', 'firm', 'split', 'flatter', 'lowball'] },
   answers: 'middle', listen: 4, relics: [],
+  // A first-timer only treats themself on a Monday when the whole week's rent is already in the drawer.
+  upgrades: [], upgradeKeep: 1, upgradeDays: [0, 0],
 };
 
 /**
@@ -74,6 +83,9 @@ const SHARP: Policy = {
   },
   answers: 'best', listen: 8,
   relics: ['thermos', 'hatchback', 'labelMaker', 'handshake', 'sunglasses', 'toolbox', 'gasCard', 'loupe', 'raccoon', 'burner'],
+  // Buys on Monday or Tuesday, while there is a week left to earn it back, and only with a stake left over for
+  // stock. Tried on 2026-11-11: buying any later, or with less left, loses more runs than the upgrades win.
+  upgrades: ['coffee', 'phone', 'storage', 'guide', 'rack', 'bench'], upgradeKeep: 0.7, upgradeDays: [0, 1],
 };
 
 const POLICIES: Record<string, Policy> = { 'careful first-timer': CAREFUL, 'knows the game': SHARP };
@@ -192,6 +204,13 @@ function turn(state: GameState, tally: Tally): boolean {
   if (state.meeting) { playMeeting(state); return true; }
   if (state.dive) { playDive(state, tally); return true; }
 
+  // Something for the run, if the rent can spare it.
+  if (state.zone === HOME && state.day % 7 >= POLICY.upgradeDays[0] && state.day % 7 <= POLICY.upgradeDays[1]) {
+    const wants = (POLICY.upgrades.length ? POLICY.upgrades : Object.keys(UPGRADES).sort((a, b) => (nextUpgrade(state, a)?.price ?? 1e9) - (nextUpgrade(state, b)?.price ?? 1e9)));
+    const id = wants.find((u) => upgradeBlock(state, u) === '' && state.cash - nextUpgrade(state, u)!.price >= state.rent * POLICY.upgradeKeep);
+    if (id && buyUpgrade(state, id)) { tally.upgrades += 1; return true; }
+  }
+
   const unbooked = state.threads.find((t) => t.outcome === 'agreed' && slotOptions(state, t).length > 0);
   if (unbooked) { schedule(state, unbooked.id, slotOptions(state, unbooked)[0].key); return true; }
 
@@ -239,7 +258,7 @@ function turn(state: GameState, tally: Tally): boolean {
   return false;
 }
 
-interface Tally { dives: number; rescued: number }
+interface Tally { dives: number; rescued: number; upgrades: number }
 
 interface Result {
   /** Cash on each night, before any rent. */
@@ -250,7 +269,7 @@ interface Result {
   stake: number[];
   /** Things sold in each week. */
   sales: number[];
-  bought: number; sold: number; blocked: string[]; dives: number; rescued: number; rep: number; stock: number;
+  bought: number; sold: number; blocked: string[]; dives: number; rescued: number; rep: number; stock: number; upgrades: number;
   won: boolean;
   /** Days the bot could find nothing that moved the clock. Anything but zero is a bug, in it or the game. */
   stalls: number;
@@ -260,8 +279,8 @@ interface Result {
 function playRun(seed: string, policy: Policy, weeks: number): Result {
   POLICY = policy;
   const state = newGame(seed);
-  const tally: Tally = { dives: 0, rescued: 0 };
-  const out: Result = { cash: [], weeks: 0, stake: [], sales: [], bought: 0, sold: 0, blocked: [], dives: 0, rescued: 0, rep: 0, stock: 0, won: false, stalls: 0 };
+  const tally: Tally = { dives: 0, rescued: 0, upgrades: 0 };
+  const out: Result = { cash: [], weeks: 0, stake: [], sales: [], bought: 0, sold: 0, blocked: [], dives: 0, rescued: 0, rep: 0, stock: 0, upgrades: 0, won: false, stalls: 0 };
   let soldBefore = 0;
   for (let day = 0; day < weeks * 7; day++) {
     // Yesterday's unsold stock gets cheaper.
@@ -293,6 +312,7 @@ function playRun(seed: string, policy: Policy, weeks: number): Result {
   out.blocked = state.threads.filter((t) => t.outcome === 'blocked').map((t) => t.person.archetype);
   out.bought = state.totals.bought + state.ledger.bought;
   out.sold = state.totals.sold + state.ledger.sold;
+  out.upgrades = tally.upgrades;
   out.dives = tally.dives; out.rescued = tally.rescued; out.rep = state.rep; out.stock = state.inventory.length;
   return out;
 }
@@ -336,7 +356,7 @@ function reportFullRuns(runs: number): void {
       console.log(`  ${cell(w + 1, 4)} ${cell(`$${RENT[w]}`, 6)} ${cell(reached.length, 8)} ${cell(paid.length, 6)} ${cell(share(paid.length, reached.length), 9)} `
         + `${cell(`$${median(reached.map((r) => r.cash[w * 7 + 6]))}`, 13)} ${cell(paid.length ? `$${median(paid.map((r) => r.stake[w] ?? 0))}` : '-', 16)} ${cell(median(reached.map((r) => r.sales[w])), 6)}`);
     }
-    console.log(`  per run: bought ${mean(results.map((r) => r.bought)).toFixed(1)}, sold ${mean(results.map((r) => r.sold)).toFixed(1)}, Rep at the end ${mean(results.map((r) => r.rep)).toFixed(1)}`);
+    console.log(`  per run: bought ${mean(results.map((r) => r.bought)).toFixed(1)}, sold ${mean(results.map((r) => r.sold)).toFixed(1)}, Rep at the end ${mean(results.map((r) => r.rep)).toFixed(1)}, upgrades bought ${mean(results.map((r) => r.upgrades)).toFixed(1)}`);
     const stalls = results.reduce((n, r) => n + r.stalls, 0);
     if (stalls > 0) console.log(`  STALLED ${stalls} times: the bot found nothing that moved the clock. That is a bug.`);
   }

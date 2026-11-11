@@ -71,8 +71,8 @@ suite('items', () => {
     const junk = at('lamp'), mid = at('watch'), top = at('rarerecord');
     expect(mid).toBeLessThan(junk);
     expect(top).toBeLessThan(mid);
-    expect(partsCost('watch', 10)).toBe(10 * TIERS.parts[1]);
-    expect(partsCost('lamp', 10)).toBe(10);
+    expect(partsCost(state, 'watch', 10)).toBe(10 * TIERS.parts[1]);
+    expect(partsCost(state, 'lamp', 10)).toBe(10);
   });
 
   it('dirt, defects and being fake all cost value; condition scales it', () => {

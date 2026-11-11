@@ -2,8 +2,8 @@
 
 Engine: Vite + TypeScript + three.js (no other runtime libraries) - Repo: `C:\PFS\projects\still-available` - Vault note: TODO(joel): no project code or vault note assigned yet
 
-Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Now building: `docs/run-economy.md` (steps 1 and 2 of 5
-done: the full-run bot and three tiers of stock; nobody can win a run yet, which steps 3 and 4 fix). First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
+Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Now building: `docs/run-economy.md` (steps 1 to 3 of 5
+done: the full-run bot, three tiers of stock and buyable upgrades; nobody can win a run yet, which step 4, tuning, fixes). First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
 flicker, the cash tick-up and portrait reactions). Nothing here has been hand-played or tuned by ear yet.
 
 ## Run
@@ -27,7 +27,7 @@ coordinates, `game.fps`, `game.desk.view`, `game.spawn(archetype, item)`, `game.
 `game.schedule(threadId, 'asap')`, `game.drive(zone)`, `game.meet(meetupId)`, `game.meetOptions()`, `game.meetAct(key)`,
 `game.sleep()` (skip to tomorrow), `game.dive()`, `game.pile()`, `game.pull(id)`, `game.shoo()`, `game.leave()`,
 `game.place(id, x, y, rot)`, `game.pack()`, `game.endDay()` (bed, with rent on Sunday), `game.take(relicId)`,
-`game.relic(relicId)` (just hand me one). `game.state` and `game.desk` are null on the title screen; `game.title`, `game.audio` and `game.feel` are always there
+`game.relic(relicId)` (just hand me one), `game.buy(upgradeId)`, `game.shop()`. `game.state` and `game.desk` are null on the title screen; `game.title`, `game.audio` and `game.feel` are always there
 (`game.audio.running` is false until a real click or key press lets the browser start audio).
 Drive it with `game.click(x, y); game.advance(seconds)`: a hidden preview tab pauses
 requestAnimationFrame, so clicks do not land until you advance, and screenshots lag a frame (wait 1s). Wait a second after an edit before driving the page: Vite
@@ -63,6 +63,9 @@ reloads it and wipes the run.
   is `src/art/items-tiers.ts`, and every tier number (value bands, the feed's mix by week, buyer interest, parts
   cost) is `TIERS` in `src/content/flipping.ts`. Week one is junk only and must deal exactly as it did before tiers:
   do not add a dice roll to a junk-only week. The bins and free gifts are always junk.
+- An upgrade is bought with cash on the UPGRADES page (reached from STOCK) and kept for the run. Each level is a row
+  of numbers in `src/content/upgrades.ts` answering the same hooks relics do; `relicSum` / `relicMul` read both, so a
+  new upgrade effect is a hook and a call site, the same as a relic. Buying is `src/sim/upgrades.ts`.
 - Anything that takes a listed item out of `state.inventory` must call `releaseStock()` (`src/sim/world.ts`), or chats
   about it stay open with nothing behind them. `settle()` does it for a sale.
 - Saves are `src/sim/save.ts` (pure) and `src/storage.ts` (localStorage). Anything added to `GameState` must

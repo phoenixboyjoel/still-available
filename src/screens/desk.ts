@@ -7,6 +7,7 @@ import { LANDLORD_NAME, LANDLORD_NOTES } from '../content/lines/landlord.ts';
 import { RARITY_NAMES, RELICS } from '../content/relics.ts';
 import { RELIC_SLOTS, RENT } from '../content/run.ts';
 import { HOME, ROADS, ZONES } from '../content/town.ts';
+import { UPGRADES } from '../content/upgrades.ts';
 import { DIVE, SATURDAY } from '../content/weekend.ts';
 import { AMBIENT, Batch, FLAT, RELIEF } from '../render/batch.ts';
 import { diveBlock, startDive } from '../sim/dive.ts';
@@ -14,6 +15,7 @@ import { act, canMove, clockText, dayOver, flip, flipOptions, moveItem, openThre
 import { agenda, drive, driveBlock, meetAct, meetBlock, meetOptions, meetupFor, reachable, schedule, slotOptions, startMeeting, travelTicks, zoneName } from '../sim/meetup.ts';
 import { describe, guess, interest, quality, sight, space, spaceUsed } from '../sim/stock.ts';
 import { DAY_NAMES, STAT_IDS, TICKS_PER_DAY } from '../sim/types.ts';
+import { buyUpgrade, nextUpgrade, upgradeBlock, upgradeLevel } from '../sim/upgrades.ts';
 import { endDay, rentDueTonight, takeRelic } from '../sim/week.ts';
 import type { GameState, ItemState, Meetup, Outcome, OwnedItem, Person, TacticOption, Thread, Tone } from '../sim/types.ts';
 import { Ui, wrap } from '../ui/ui.ts';
@@ -35,7 +37,7 @@ const TONE_COLOUR: Record<Tone, number> = { plain: C.grey0, good: C.teal0, bad: 
 const FEED_ROWS = 4;
 const QUALITY_WORDS = ['BARE', 'OK', 'GOOD', 'GREAT'];
 
-type Page = 'feed' | 'inbox' | 'chat' | 'profile' | 'stock' | 'item' | 'map' | 'meet' | 'dive';
+type Page = 'feed' | 'inbox' | 'chat' | 'profile' | 'stock' | 'item' | 'gear' | 'map' | 'meet' | 'dive';
 interface Compose { thread: number; option: TacticOption; typed: number }
 
 /** The desk: status column, fake browser, portrait monitor, thread tabs. */
@@ -243,7 +245,7 @@ export class DeskScreen {
     b.rect(x + 3, 9, w - 6, 13, C.red0);
     ui.label('PALBOOK BAZAAR', x + 6, 12, C.orange);
     ui.lcd(x + 96, 10, w - 102, 11, C.cream);
-    const url = { feed: 'bazaar', inbox: 'inbox', chat: 'inbox/chat', profile: 'people', stock: 'selling', item: 'selling/item', map: 'maps', meet: 'maps/here', dive: 'maps/bins' }[this.page];
+    const url = { feed: 'bazaar', inbox: 'inbox', chat: 'inbox/chat', profile: 'people', stock: 'selling', item: 'selling/item', gear: 'upgrades', map: 'maps', meet: 'maps/here', dive: 'maps/bins' }[this.page];
     ui.label(`palbook.biz/${url}`, x + 100, 12, C.grey0);
     b.rect(x + 3, 23, w - 6, 208, C.black);
     b.rect(x + 4, 24, w - 8, 206, C.lcd);
@@ -258,6 +260,7 @@ export class DeskScreen {
     else if (this.page === 'profile') this.drawProfile();
     else if (this.page === 'stock') this.drawStock();
     else if (this.page === 'item') this.drawItem();
+    else if (this.page === 'gear') this.drawGear();
     else if (this.page === 'map') this.drawMap();
     else this.drawChat();
   }
@@ -541,7 +544,8 @@ export class DeskScreen {
     const { ui, batch: b, state } = this;
     const x = MID.x + 8, w = MID.w - 16;
     ui.label('MY STUFF', x, 27, C.teal0);
-    ui.labelRight('CLICK ONE TO PRICE OR FIX IT', x + w, 27, C.teal1);
+    ui.label('CLICK ONE TO PRICE', x + 60, 27, C.teal1);
+    if (ui.button(x + w - 56, 25, 56, 12, 'UPGRADES', true, 'Things you buy once and keep for the whole run.')) { this.go('gear'); return; }
     if (state.inventory.length === 0) ui.labelCentre('Nothing to sell. Buy something first.', MID.x, MID.w, 100, C.teal1);
     state.inventory.slice(0, 11).forEach((o, i) => {
       const y = 38 + i * 17;
@@ -558,6 +562,29 @@ export class DeskScreen {
         ui.hint = this.itemHint(o, true);
         if (ui.input.clicked) { this.activeItem = o.uid; this.go('item'); }
       }
+    });
+  }
+
+  /** The shop: upgrades bought with cash, kept for the run. */
+  private drawGear(): void {
+    const { ui, batch: b, state } = this;
+    const x = MID.x + 8, w = MID.w - 16;
+    ui.label('UPGRADES', x, 27, C.teal0);
+    ui.label('YOURS FOR THE RUN', x + 60, 27, C.teal1);
+    if (ui.button(x + w - 40, 25, 40, 12, 'BACK')) { this.go('stock'); return; }
+    Object.values(UPGRADES).forEach((u, i) => {
+      const y = 39 + i * 32;
+      const level = upgradeLevel(state, u.id);
+      const next = nextUpgrade(state, u.id);
+      b.rect(x, y, w, 31, C.black);
+      b.rect(x + 1, y + 1, w - 2, 29, C.cream);
+      ui.label(u.name.toUpperCase(), x + 4, y + 3, C.plum1);
+      u.levels.forEach((_, k) => b.rect(x + 96 + k * 7, y + 4, 5, 5, k < level ? C.red2 : C.teal1, FLAT));
+      wrap(next ? next.text : 'You have all of it.', 28).slice(0, 2).forEach((line, k) => ui.label(line, x + 4, y + 12 + k * 9, C.teal0));
+      if (!next) { ui.labelRight('OWNED', x + w - 8, y + 12, C.red1); return; }
+      const why = upgradeBlock(state, u.id);
+      const hint = why === '' ? 'It takes no time and it is yours until the run ends.' : `Not yet: ${why}.`;
+      if (ui.button(x + w - 60, y + 7, 56, 17, `BUY $${next.price}`, why === '', hint)) buyUpgrade(state, u.id);
     });
   }
 

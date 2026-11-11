@@ -5,8 +5,8 @@ export type RelicRarity = 'common' | 'uncommon' | 'rare' | 'legendary';
 export const RELIC_RARITIES: RelicRarity[] = ['common', 'uncommon', 'rare', 'legendary'];
 
 /**
- * The sim events a relic can hook. `Mul` hooks multiply together, the rest add up; a hook nobody
- * holds is 1 for a Mul and 0 otherwise.
+ * The sim events a relic or an upgrade (upgrades.ts) can hook. `Mul` hooks multiply together, the
+ * rest add up; a hook nothing you hold answers is 1 for a Mul and 0 otherwise.
  */
 export type RelicHook =
   | 'buyMul'        // what sellers ask, as a share
@@ -19,7 +19,11 @@ export type RelicHook =
   | 'repairMul'     // time a repair takes, as a share
   | 'qualityAdd'    // points of listing quality, for buyer interest
   | 'dumpLuck'      // better things in the bins, and more relics
-  | 'driveSave';    // ticks off every drive
+  | 'driveSave'     // ticks off every drive
+  | 'shelfAdd'      // extra units of shelf space
+  | 'openAdd'       // more buyers per listing, at once and per day
+  | 'partsMul'      // what repair parts cost, as a share
+  | 'guessMul';     // how wide your price guesses are, as a share
 
 export interface RelicDef {
   id: string;

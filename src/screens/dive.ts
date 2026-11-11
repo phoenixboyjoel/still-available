@@ -176,7 +176,7 @@ export class DiveView {
     const { x: tx, y: ty } = TRUNK;
     const cols = trunkCols(state), rows = DIVE.trunkRows;
     // A bigger car gets smaller squares so it still fits beside the list.
-    const cell = cols > 4 ? 20 : 30;
+    const cell = cols > 8 ? 16 : cols > 4 ? 20 : 30;
     ui.label('LOAD THE CAR', X, 27, C.teal0);
     ui.labelRight('WHAT YOU LEAVE IS GONE', X + 240, 27, C.teal1);
     b.rect(tx - 2, ty - 2, cols * cell + 4, rows * cell + 4, C.black);

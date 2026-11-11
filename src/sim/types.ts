@@ -423,6 +423,8 @@ export interface GameState {
   divedOn: number;
   /** Ids of the relics you hold, oldest first. */
   relics: string[];
+  /** Levels bought of each upgrade, by id. Missing means none. */
+  upgrades: Record<string, number>;
   /** Relics on the table on payday, while you choose. */
   offer: string[] | null;
   phase: Phase;

@@ -1,6 +1,6 @@
 # Run economy: making weeks 2 to 8 winnable
 
-Status: steps 1 and 2 of 5 built (2026-11-11); see the results sections at the end. Written 2026-11-11. Every number below is a starting value for the bot to
+Status: steps 1 to 3 of 5 built (2026-11-11); see the results sections at the end. Written 2026-11-11. Every number below is a starting value for the bot to
 tune, the same as the rest of `docs/DESIGN.md`. Names of items and upgrades are drafts for Joel.
 
 ## The problem, measured
@@ -171,3 +171,40 @@ It has $400 to $1,100 left on a Monday. Four runs in 300 reached week 8.
 - The item card does not show the tier. The price does that job; a mark can be added if it is missed.
 - Not looked at: whether the bots are right to buy dear things as eagerly as they do, and whether
   eight people who haggle over a $60 lamp feel right haggling over a $2,400 guitar.
+
+## Step 3 results (2026-11-11)
+
+Six upgrades with two levels each are in `src/content/upgrades.ts`, bought on an UPGRADES page:
+
+| Upgrade | Level 1 | Level 2 |
+|---|---|---|
+| Coffee Machine | $150: day starts 30 min earlier | $450: another 30 min |
+| Second Phone | $100: listings read a notch better | $300: one more buyer per item |
+| Storage Unit | $150: 6 more shelf units | $400: 8 more |
+| Price Guide | $90: guesses 40% tighter | $260: half as wide again |
+| Roof Rack | $120: 2 more trunk units | $350: large things fit |
+| Workbench | $130: repairs a third quicker | $320: parts cost half |
+
+**At these prices, with this rent, upgrades do not pay for themselves.** The knows-the-game bot was
+tried with five buying rules. Any rule that buys freely loses runs, because the money it spends is
+the Monday stake that step 1 found to be the binding constraint:
+
+| Buying rule | Wk 1 | Wk 2 | Wk 3 | Wk 4 |
+|---|---|---|---|---|
+| No upgrades (step 2) | 84% | 77% | 70% | 65% |
+| Mon to Thu, keep 35% of rent | 59% | 36% | 25% | 25% |
+| Any day, keep the whole rent | 63% | 44% | 36% | 25% |
+| Any day, keep 1.5x rent | 84% | 76% | 67% | 56% |
+| Mon and Tue, keep 70% of rent | 84% | 75% | 69% | 60% |
+
+The last rule is the one the bot now uses. It buys 1.2 upgrades a run and comes out about level
+with not buying. So the shop works as a mechanism and is not yet a good decision for the player.
+Step 4 has to fix that from both ends: rent that leaves a real surplus, and prices or effects that
+earn their cost back inside a week or two.
+
+- The shop is a page reached by a button on STOCK, not a fifth tab: the tab row is full.
+- The first-timer bot buys only on a Monday when it holds a whole week's rent, which in practice is
+  never, so week one still reads 52.5%.
+- The trunk can now reach 10 units (base 4, Hatchback 4, Roof Rack 2). The packing screen draws
+  smaller squares past 8, and the validator fails anything that would push it past 12.
+- Saves are version 3.

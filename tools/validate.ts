@@ -13,6 +13,7 @@ import { MEET_LINES, MEET_NOTES, STAY_OFFERS } from '../src/content/lines/meetup
 import { PLAYER_LINES, TACTIC_LABELS } from '../src/content/lines/player.ts';
 import { RARITY_WEIGHTS, RELICS, RELIC_RARITIES, RELIC_VALUES } from '../src/content/relics.ts';
 import { RELIC_OFFER, RELIC_SLOTS, RENT, START_CASH } from '../src/content/run.ts';
+import { UPGRADES } from '../src/content/upgrades.ts';
 import { HOME, ROADS, SLOT_TICKS, ZONES } from '../src/content/town.ts';
 import { wrap } from '../src/ui/ui.ts';
 import { DIVE, FRAGILE, ITEM_SHAPES, JUNK, JUNK_WEIGHTS, SUNDAY_RULES, WEEKEND_NOTES } from '../src/content/weekend.ts';
@@ -277,6 +278,32 @@ for (const [id, r] of Object.entries(RELICS)) {
   if (wrap(r.text, 12).length > 5 || wrap(r.text, 12).some((l) => l.length > 12)) err(`${at}: text does not fit the card ("${r.text}")`);
 }
 for (const id of Object.keys(RELIC_VALUES)) if (!RELICS[id]) err(`relic values for unknown relic ${id}`);
+
+// Run economy step 3: upgrades you buy.
+if (Object.keys(UPGRADES).length === 0 || Object.keys(UPGRADES).length > 6) err('the shop page draws one to six upgrades');
+for (const [id, u] of Object.entries(UPGRADES)) {
+  const at = `upgrade ${id}`;
+  if (u.id !== id) err(`${at}: id field says "${u.id}"`);
+  checkText(at, u.name);
+  if (u.name.length > 14) err(`${at}: name is over 14 characters`);
+  if (u.levels.length === 0 || u.levels.length > 4) err(`${at}: needs one to four levels`);
+  u.levels.forEach((l, i) => {
+    checkText(at, l.text);
+    if (wrap(l.text, 28).length > 2 || wrap(l.text, 28).some((line) => line.length > 28)) err(`${at}: level ${i + 1} text does not fit the row ("${l.text}")`);
+    if (!(l.price > 0) || l.price % 5 !== 0) err(`${at}: level ${i + 1} price $${l.price} is not a round positive number`);
+    if (i > 0 && l.price <= u.levels[i - 1].price) err(`${at}: level ${i + 1} is not dearer than the one before`);
+    if (`BUY $${l.price}`.length > 9) err(`${at}: level ${i + 1} price does not fit the button`);
+    const hooks = Object.entries(l.values);
+    if (hooks.length === 0) err(`${at}: level ${i + 1} does nothing`);
+    for (const [hook, v] of hooks) {
+      if (hook.endsWith('Mul') ? !(v > 0 && v < 1) : !(v > 0)) err(`${at}: level ${i + 1} ${hook} ${v} would not help`);
+    }
+  });
+}
+// The trunk is drawn as a grid, one column per unit of room. It has to fit the screen with everything bought and found.
+const trunkAdd = (rows: Partial<Record<string, number>>[]): number => rows.reduce((n, r) => n + (r.trunkAdd ?? 0), 0);
+const widestTrunk = TRUNK_SPACE + trunkAdd(Object.values(RELIC_VALUES)) + trunkAdd(Object.values(UPGRADES).flatMap((u) => u.levels.map((l) => l.values)));
+if (widestTrunk > 12) err(`the trunk can reach ${widestTrunk} units, wider than the packing screen draws`);
 for (const id of Object.keys(RELIC_ART)) if (!relicIds.some((r) => RELICS[r].art === id)) warns.push(`relic art ${id} is not used`);
 if (LANDLORD_TEXTS.length !== 7) err('the landlord needs one text for each day of the week');
 LANDLORD_TEXTS.forEach((t, i) => {

@@ -16,7 +16,9 @@ import { grantRelic } from './sim/relics.ts';
 import { restore, serialise } from './sim/save.ts';
 import { worth } from './sim/stock.ts';
 import type { FlipAction, GameState } from './sim/types.ts';
+import { buyUpgrade, nextUpgrade, upgradeBlock, upgradeLevel } from './sim/upgrades.ts';
 import { endDay, takeRelic } from './sim/week.ts';
+import { UPGRADES } from './content/upgrades.ts';
 import { clearRun, loadMuted, loadRun, quarantineRun, storeMuted, storeRun } from './storage.ts';
 import { Ui } from './ui/ui.ts';
 import type { Input } from './ui/ui.ts';
@@ -177,5 +179,8 @@ Object.assign(window, {
     endDay: () => endDay(run()),
     take: (id: string) => takeRelic(run(), id),
     relic: (id: string) => grantRelic(run(), id),
+    /** Upgrades: game.buy(id) pays for the next level, game.shop() lists what is on offer and why not. */
+    buy: (id: string) => buyUpgrade(run(), id),
+    shop: () => Object.keys(UPGRADES).map((id) => ({ id, level: upgradeLevel(run(), id), next: nextUpgrade(run(), id), block: upgradeBlock(run(), id) })),
   },
 });

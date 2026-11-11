@@ -1,24 +1,36 @@
 import { RARITY_WEIGHTS, RELICS, RELIC_VALUES } from '../content/relics.ts';
 import type { RelicHook } from '../content/relics.ts';
 import { RELIC_OFFER, RELIC_SLOTS } from '../content/run.ts';
+import { UPGRADES } from '../content/upgrades.ts';
 import type { GameState } from './types.ts';
 
 /**
- * Relics change the rules by answering hooks. The sim asks "what do my relics say about X" at the
- * place X is decided; a relic is nothing but the numbers it gives for those questions.
+ * Relics and upgrades change the rules by answering hooks. The sim asks "what does everything I
+ * hold say about X" at the place X is decided; a relic, or one level of an upgrade, is nothing but
+ * the numbers it gives for those questions. The two differ only in how you come by them.
  */
 
-/** Everything your relics add to a hook. 0 if none of them touch it. */
+type Row = Partial<Record<RelicHook, number>>;
+
+/** Every row of numbers you hold: one per relic, one per level of each upgrade bought. */
+function held(state: GameState): Row[] {
+  const rows: Row[] = [];
+  for (const id of state.relics) if (RELIC_VALUES[id]) rows.push(RELIC_VALUES[id]);
+  for (const [id, level] of Object.entries(state.upgrades)) for (const l of UPGRADES[id]?.levels.slice(0, level) ?? []) rows.push(l.values);
+  return rows;
+}
+
+/** Everything you hold adds to a hook. 0 if nothing touches it. */
 export function relicSum(state: GameState, hook: RelicHook): number {
   let n = 0;
-  for (const id of state.relics) n += RELIC_VALUES[id]?.[hook] ?? 0;
+  for (const row of held(state)) n += row[hook] ?? 0;
   return n;
 }
 
-/** Everything your relics multiply a hook by. 1 if none of them touch it. */
+/** Everything you hold multiplies a hook by. 1 if nothing touches it. */
 export function relicMul(state: GameState, hook: RelicHook): number {
   let n = 1;
-  for (const id of state.relics) n *= RELIC_VALUES[id]?.[hook] ?? 1;
+  for (const row of held(state)) n *= row[hook] ?? 1;
   return n;
 }
 

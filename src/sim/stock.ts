@@ -5,7 +5,7 @@ import {
 import { ITEMS } from '../content/items.ts';
 import { MEET } from '../content/town.ts';
 import type { PRNG } from './prng.ts';
-import { relicSum } from './relics.ts';
+import { relicMul, relicSum } from './relics.ts';
 import { CONDITIONS } from './types.ts';
 import type { DefectDef, GameState, Habits, ItemState, OwnedItem } from './types.ts';
 
@@ -73,7 +73,7 @@ function believed(state: GameState, g: ItemState, owned: boolean): ItemState {
 /** Your price guess, low and high. It narrows as you learn the scene. */
 export function guess(state: GameState, g: ItemState, owned: boolean): [number, number] {
   const b = worth(believed(state, g, owned));
-  const spread = GUESS_SPREAD[state.scenes[ITEMS[g.itemId].scene].level] ?? 0;
+  const spread = (GUESS_SPREAD[state.scenes[ITEMS[g.itemId].scene].level] ?? 0) * relicMul(state, 'guessMul');
   const shift = b * spread * (g.noise - 0.5) * 1.2;
   return [round5(b * (1 - spread) + shift), round5(b * (1 + spread) + shift)];
 }
@@ -139,7 +139,7 @@ export function spaceUsed(state: GameState, where: OwnedItem['where']): number {
 
 /** Units of room in a place. */
 export function space(state: GameState, where: OwnedItem['where']): number {
-  return where === 'shelf' ? SHELF_SPACE : TRUNK_SPACE + relicSum(state, 'trunkAdd');
+  return where === 'shelf' ? SHELF_SPACE + relicSum(state, 'shelfAdd') : TRUNK_SPACE + relicSum(state, 'trunkAdd');
 }
 
 /** Whether large things go in your trunk. Not without the right car. */
@@ -181,8 +181,8 @@ export function feedTiers(state: GameState): number[] {
 }
 
 /** What the parts for a repair cost on this item: dear things take dear parts. */
-export function partsCost(itemId: string, parts: number): number {
-  return parts * TIERS.parts[ITEMS[itemId].tier - 1];
+export function partsCost(state: GameState, itemId: string, parts: number): number {
+  return Math.round(parts * TIERS.parts[ITEMS[itemId].tier - 1] * relicMul(state, 'partsMul'));
 }
 
 export function interest(state: GameState, o: OwnedItem): number {
