@@ -1,0 +1,149 @@
+# Run economy: making weeks 2 to 8 winnable
+
+Status: step 1 of 5 built (2026-11-11); see "Step 1 results" at the end. Written 2026-11-11. Every number below is a starting value for the bot to
+tune, the same as the rest of `docs/DESIGN.md`. Names of items and upgrades are drafts for Joel.
+
+## The problem, measured
+
+The first build tuned week one only. A throwaway eight-week version of the balance bot (300 runs,
+the careful-first-timer policy, first relic offered) gives:
+
+| Week | Rent | Reached | Paid | Median Sunday cash | Sales that week |
+|---|---|---|---|---|---|
+| 1 | $400 | 300 | 174 | $428 | 13 |
+| 2 | $650 | 175 | 50 | $552 | 15 |
+| 3 | $1,000 | 51 | 1 | $611 | 15 |
+| 4 | $1,500 | 2 | 0 | $892 | 19 |
+
+Income is flat at roughly $450 to $600 a week while rent rises twentyfold. Week-one tests of each
+lever on its own (200 runs each, median Sunday cash, baseline $416):
+
+| Change | Median Sunday cash | Made rent |
+|---|---|---|
+| Baseline | $416 | 54% |
+| Start with $600, not $150 | $897 | 100% |
+| Every item worth double | $740 | 83% |
+| Every item worth double, start with $300 | $899 | 93% |
+| 4 more hours a day | $547 | 81% |
+| Twice as many buyers | $513 | 75% |
+| All ten relics from Monday | $543 | 75% |
+
+Scaling item values in step with rent, and nothing else, made things worse: sales fell from 12 a
+week to 5 by week 4, because rent empties the wallet every Sunday and the player cannot afford the
+dearer stock. **The binding constraint is the bankroll on Monday morning, not time, buyers or relics.**
+
+## Decisions (Joel, 2026-11-11)
+
+- Growth comes from **bigger-ticket stock as the backbone, plus a small set of buyable upgrades**
+  that the player weighs against rent.
+- The rent numbers are **free to retune**. Eight weeks and a steep feel stay.
+- A player who knows the game should win a full run **about 1 time in 3**.
+
+## Design
+
+### 1. Rent leaves money over
+
+Rent is set so that a competent week earns clearly more than it owes, and what is left is the
+stake for next week. Target: for the skilled bot, rent takes about 55 to 65% of the cash in hand
+on Sunday night. The curve stays convex (each step bigger than the last) so the pressure still
+climbs. The bot sets the eight numbers in step 4; none are proposed here.
+
+### 2. Three tiers of stock
+
+Every item gets a `tier`. The forty that exist are tier 1 (worth up to about $180).
+
+- **Tier 2**, 8 new items, one per category, worth roughly $250 to $700.
+- **Tier 3**, 8 new items, one per category, worth roughly $900 to $2,500.
+
+What the feed offers is a table in `src/content`, by week, shifted up by Rep: week 1 is all tier 1,
+tier 2 starts appearing in week 2, tier 3 from about week 4. Sellers of better things favour
+accounts with stars, so Rep is worth chasing.
+
+No new gate is needed for knowledge. The rules that exist already make a dear item dangerous to
+buy blind: a price guess is off by up to 35% at Scene level 0, and a fake is worth a fifth of the
+real thing. At tier 3 those mistakes cost a week's rent, which is the point.
+
+Buyers for dearer things are rarer and slower: interest gets a per-tier multiplier. The same eight
+people buy and sell them; a Lowballer on a $1,500 item needs no new code. Time per deal does not
+change, so money per hour rises with the tier. That is the growth.
+
+### 3. Buyable upgrades
+
+Five or six permanent upgrades for the run, each with two or three levels of rising price, bought
+at home from a new tab in the fake browser. They are the thing to weigh against Sunday's rent.
+
+| Draft name | Effect | Hook |
+|---|---|---|
+| Storage unit | more shelf space | new `shelfAdd` |
+| Roof rack | more trunk space, then large items fit | `trunkAdd`, `trunkFitsL` |
+| Second phone | more buyers per listing, more chats open per item | `qualityAdd`, new `openAdd` |
+| Workbench | repairs faster, then cheaper parts | `repairMul`, new `partsMul` |
+| Coffee machine | a longer day | `dayTicks` |
+| Price guide | tighter price guesses on what you do not own | new `guessMul` |
+
+Upgrades answer the same hooks relics do. `relicSum` / `relicMul` become one lookup over what the
+player holds from either source, so an upgrade is a row of numbers and adds no `if` to the sim.
+Relics stay what they are: free, random, one a week. Upgrades are chosen and paid for.
+
+Risk I see: several upgrades overlap a relic (Roof rack and Hatchback, Coffee machine and Thermos).
+They stack. If that reads as dull in play, the fix is to change the relics, not the upgrades.
+
+### 4. Two things to fix on the way
+
+- **The scammer-report Rep farm.** Reporting gives +1 Rep every time and the bot ends a week at
+  +7. Once Rep steers the feed this would decide runs. Cap it (first report each day counts).
+- **A possible stuck state.** One bot run in 300 stopped selling for four weeks at $80. Not yet
+  traced; it may be the throwaway script. The full-run bot in step 1 will show which.
+
+## Build order
+
+Each step ends committed, with typecheck, tests, validator and a browser play of what changed.
+
+1. **Full-run bot.** `npm run sim -- full` plays whole runs with two policies: the careful
+   first-timer that exists, and a new one that knows the game (reinvests, buys upgrades, moves up
+   tiers, picks relics on purpose). Prints a per-week table. Trace the stuck state. Cap the report
+   farm. No other game change.
+2. **Tiers.** `tier` on items, 16 new items with art and draft blurbs, the feed table, the per-tier
+   buyer multiplier, validator checks (every tier has every category, values sit in their band).
+3. **Upgrades.** The shared hook lookup, the upgrade table, the browser tab, tests. `GameState`
+   gains what the player owns, so `SAVE_VERSION` goes to 2 and old saves are refused.
+4. **Tune.** Set the rent curve, tier values and upgrade prices with both bots until:
+   the knows-the-game bot wins a full run 30 to 35% of the time and passes each single week at
+   about 85%; the first-timer bot still makes week one about half the time and wins about 1 run in
+   10. Record the result in `CLAUDE.md` and fold this file into `docs/DESIGN.md`.
+5. **Joel plays two or three weeks by hand** and the numbers move to what that shows.
+
+## Not in this plan
+
+New characters, a relic shop or rerolls, more weekend activities, rivals, meta-unlocks, the store
+page. Weeks 2 to 8 get new stock and upgrades here, not new people.
+
+## What this plan does not know
+
+- Whether a bot that "knows the game" plays like a person who does. The 1-in-3 target is only as
+  true as that bot; step 5 is the check.
+- How long a full run takes. Week one was planned at 20 to 30 minutes, which makes eight weeks
+  three hours or more across saves. Nobody has timed a week by hand yet.
+- Whether three tiers are enough to carry eight weeks, or the last two weeks play the same as the
+  sixth. The per-week table from step 4 will show it.
+- Whether the 480x270 browser has room for a fourth tab; not checked against the layout.
+
+## Step 1 results (2026-11-11)
+
+`npm run sim -- full`, 300 runs each, with the rent and stock of the first build:
+
+| Bot | Week 1 ($400) | Week 2 ($650) | Week 3 ($1,000) | Week 4 ($1,500) | Won |
+|---|---|---|---|---|---|
+| Careful first-timer | 54% paid | 34% of those left | 2% | 0% | 0 |
+| Knows the game | 84% | 73% | 33% | 0% | 0 |
+
+The knows-the-game bot's median Sunday cash is $554, $801, $887, $807 over the four weeks, and it
+has $120 to $240 left each Monday. It differs from the first-timer only in what a person learns by
+playing: reply combinations, who folds when you offer to deliver, the deepest answer on offer, and
+which relics to take. It does not yet reinvest or buy anything, because there is nothing to buy.
+
+- **The stuck run was a real bug.** Counterfeit cash at a meetup took the item but left every
+  other chat about it open, with nothing to sell behind them. Fixed (`releaseStock`), with a test.
+- **The report farm is capped** at one point of Rep a day (`REPORT_REP_PER_DAY`). The first-timer's
+  week-one Rep fell from +6.8 to +2.4 and its week-one win rate from 56.3% to 52.5%.
+- Saves are version 2: the daily ledger now counts reports. Saves from before are refused.
