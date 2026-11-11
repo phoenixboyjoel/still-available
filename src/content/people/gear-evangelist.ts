@@ -12,6 +12,10 @@ export const gearEvangelist: ArchetypeDef = {
   limitPct: [0.6, 0.75],
   startMood: [0, 1],
   startReal: [25, 40],
+  replyWindow: 16,
+  noShow: 0.02,
+  doorHaggle: 0,
+  stay: 0.5,
   reactions: {
     lowball: { mood: -1, patience: -2, real: -12, concede: 0.05 },
     fair: { mood: 0, patience: -1, real: 0, concede: 0.2 },
@@ -129,5 +133,6 @@ export const gearEvangelist: ArchetypeDef = {
     callback: ['Wait. You were listening. {price} and I will throw in the cables.'],
     hot: ['And there it is. I KNEW it.', 'This is exactly the kind of buyer I wrote the ad to avoid.'],
     soft: ['Ok I like you. {price}. Do not tell the forum.', 'See, that is a real question. {price} for you.'],
+    nudge: ['You still there? No rush, I am just re-capping an amp.', 'Did I lose you? I can send more photos.'],
   },
 };

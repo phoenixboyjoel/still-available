@@ -2,8 +2,8 @@
 
 Engine: Vite + TypeScript + three.js (no other runtime libraries) - Repo: `C:\PFS\projects\still-available` - Vault note: TODO(joel): no project code or vault note assigned yet
 
-Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build state: step 3 of 7 done
-(40 items, the feed, selling your own stock, flip actions, three stats, shelf and trunk space).
+Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build state: step 4 of 7 done
+(reply deadlines, a town map with driving time, meetups with door events, an end-of-day summary).
 
 ## Run
 
@@ -16,7 +16,8 @@ Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build 
 Run `npm run typecheck`, `npm run test` and `npm run validate`, then play the changed feature in the browser.
 `window.game` is the debug hook: `game.state`, `game.click(x, y)` and `game.key(k)` in 480x270 screen
 coordinates, `game.fps`, `game.desk.view`, `game.spawn(archetype, item)`, `game.options(threadId)`, `game.price(uid, n)`,
-`game.flip(uid, 'clean')`, `game.work(uid)`, `game.worth(item)`.
+`game.flip(uid, 'clean')`, `game.work(uid)`, `game.worth(item)`, `game.slots(threadId)`,
+`game.schedule(threadId, 'asap')`, `game.drive(zone)`, `game.meet(meetupId)`, `game.meetOptions()`, `game.meetAct(key)`.
 Drive it with `game.click(x, y); game.advance(seconds)`: a hidden preview tab pauses
 requestAnimationFrame, so clicks do not land until you advance, and screenshots lag a frame (wait 1s). Wait a second after an edit before driving the page: Vite
 reloads it and wipes the run.
@@ -28,8 +29,12 @@ reloads it and wipes the run.
 - Every random roll goes through `state.rng` (seeded). No `Math.random` in the sim.
 - Numbers live in `src/content`, never in UI code. One file per character in `src/content/people/`
   holds that archetype's numbers and its lines; shared tables are in `archetypes.ts`.
-- The clock only moves through `advance()` in `src/sim/game.ts`; that is also where buyers find your
-  listings. Item maths (worth, what you can see, space, interest) is in `src/sim/stock.ts`; its numbers
+- The clock only moves through `advance()` in `src/sim/world.ts`; that is also where buyers find your
+  listings, people you left waiting lose patience, and meetups get missed. `world.ts` is shared
+  plumbing; commands are in `game.ts` (chat, stock) and `meetup.ts` (slots, driving, the door scene).
+- A haggle ends `agreed`, not `deal`: cash and stock only move at the meetup. Tests and the bot use
+  `closeNow()` to skip it. Town numbers are in `src/content/town.ts`, in-person lines in
+  `src/content/lines/meetup.ts`. Item maths (worth, what you can see, space, interest) is in `src/sim/stock.ts`; its numbers
   are in `src/content/flipping.ts`.
 - Adding a character or item: add the file, register it in `archetypes.ts` / `items.ts` (and its
   art in `src/art/items.ts`), then `npm run validate`. Item names are 12 characters at most, answer

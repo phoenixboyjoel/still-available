@@ -3,12 +3,14 @@ import { C } from '../art/palette.ts';
 import { ARCHETYPES } from '../content/archetypes.ts';
 import { CONDITION_LABEL, STAT_HINTS, STAT_LABELS } from '../content/flipping.ts';
 import { ITEMS } from '../content/items.ts';
+import { HOME, ROADS, ZONES } from '../content/town.ts';
 import { AMBIENT, Batch, FLAT, RELIEF } from '../render/batch.ts';
 import type { PixelRenderer } from '../render/pixel-renderer.ts';
 import { act, canMove, clockText, dayOver, flip, flipOptions, moveItem, nextDay, openThread, optionsFor, setPrice, wait } from '../sim/game.ts';
+import { agenda, drive, driveBlock, meetAct, meetBlock, meetOptions, meetupFor, reachable, schedule, slotOptions, startMeeting, travelTicks, zoneName } from '../sim/meetup.ts';
 import { SPACE, describe, guess, interest, quality, sight, spaceUsed } from '../sim/stock.ts';
 import { DAY_NAMES, STAT_IDS, TICKS_PER_DAY } from '../sim/types.ts';
-import type { GameState, ItemState, Outcome, OwnedItem, Person, TacticOption, Thread, Tone } from '../sim/types.ts';
+import type { GameState, ItemState, Meetup, Outcome, OwnedItem, Person, TacticOption, Thread, Tone } from '../sim/types.ts';
 import { Ui, wrap } from '../ui/ui.ts';
 
 const LEFT = { x: 6, w: 84 };
@@ -19,14 +21,14 @@ const CHAT_CHARS = 36;
 const REPLY_DELAY = 0.8;
 
 const OUTCOME_TAG: Record<Outcome, string> = {
-  open: '', deal: 'DEAL', ghosted: 'GHOSTED', blocked: 'BLOCKED', walked: 'WALKED', scammed: 'SCAMMED', reported: 'REPORTED', gone: 'SOLD',
+  open: '', agreed: 'MEETUP', deal: 'DEAL', ghosted: 'GHOSTED', blocked: 'BLOCKED', walked: 'WALKED', scammed: 'SCAMMED', reported: 'REPORTED', gone: 'SOLD',
 };
 const TONE_COLOUR: Record<Tone, number> = { plain: C.grey0, good: C.teal0, bad: C.red1, rare: C.navy };
 
 const FEED_ROWS = 4;
 const QUALITY_WORDS = ['BARE', 'OK', 'GOOD', 'GREAT'];
 
-type Page = 'feed' | 'inbox' | 'chat' | 'profile' | 'stock' | 'item';
+type Page = 'feed' | 'inbox' | 'chat' | 'profile' | 'stock' | 'item' | 'map' | 'meet';
 interface Compose { thread: number; option: TacticOption; typed: number }
 
 /** The desk: status column, fake browser, portrait monitor, thread tabs. */
@@ -99,6 +101,13 @@ export class DeskScreen {
     const b = this.batch;
     ui.hint = '';
 
+    const meeting = this.state.meeting;
+    if (meeting) {
+      this.activeThread = meeting.threadId;
+      this.page = 'meet';
+      this.compose = null;
+      this.shown.set(meeting.threadId, this.thread()?.log.length ?? 0);
+    } else if (this.page === 'meet') this.page = 'map';
     const t = this.thread();
     if (t && this.page === 'chat' && (this.shown.get(t.id) ?? 0) < t.log.length && this.time >= this.revealAt) {
       this.shown.set(t.id, t.log.length);
@@ -204,30 +213,168 @@ export class DeskScreen {
     b.rect(x + 3, 9, w - 6, 13, C.red0);
     ui.label('PALBOOK BAZAAR', x + 6, 12, C.orange);
     ui.lcd(x + 96, 10, w - 102, 11, C.cream);
-    const url = { feed: 'bazaar', inbox: 'inbox', chat: 'inbox/chat', profile: 'people', stock: 'selling', item: 'selling/item' }[this.page];
+    const url = { feed: 'bazaar', inbox: 'inbox', chat: 'inbox/chat', profile: 'people', stock: 'selling', item: 'selling/item', map: 'maps', meet: 'maps/here' }[this.page];
     ui.label(`palbook.biz/${url}`, x + 100, 12, C.grey0);
     b.rect(x + 3, 23, w - 6, 208, C.black);
     b.rect(x + 4, 24, w - 8, 206, C.lcd);
 
+    if (this.page === 'meet') { this.drawMeet(); return; }
     if (dayOver(this.state) && this.page !== 'profile') { this.drawDayOver(); return; }
     if (this.page === 'feed') this.drawFeed();
     else if (this.page === 'inbox') this.drawInbox();
     else if (this.page === 'profile') this.drawProfile();
     else if (this.page === 'stock') this.drawStock();
     else if (this.page === 'item') this.drawItem();
+    else if (this.page === 'map') this.drawMap();
     else this.drawChat();
   }
 
   private drawDayOver(): void {
-    const { ui } = this;
-    ui.labelCentre('22:00', MID.x, MID.w, 80, C.plum1, 2);
-    ui.labelCentre('The day is over.', MID.x, MID.w, 106, C.teal0);
-    ui.labelCentre('Open chats go cold overnight.', MID.x, MID.w, 118, C.teal1);
-    if (ui.button(MID.x + 87, 140, 80, 16, 'SLEEP')) {
+    const { ui, state } = this;
+    const x = MID.x + 30, right = MID.x + MID.w - 30;
+    const led = state.ledger;
+    ui.labelCentre(`${DAY_NAMES[state.day % 7]} IS OVER`, MID.x, MID.w, 32, C.plum1, 2);
+    const diff = state.cash - led.startCash;
+    const hours = `${Math.floor(led.driven / 4)}h ${String((led.driven % 4) * 15).padStart(2, '0')}m`;
+    const tomorrow = agenda(state).filter((m) => m.day === state.day + 1);
+    const left = 6 - (state.day % 7);
+    const rows: [string, string, number][] = [
+      ['CASH', `$${led.startCash} > $${state.cash}  (${diff >= 0 ? '+' : '-'}$${Math.abs(diff)})`, diff >= 0 ? C.teal0 : C.red1],
+      ['BOUGHT', `${led.bought} for $${led.spent}`, C.plum1],
+      ['SOLD', `${led.sold} for $${led.earned}`, C.plum1],
+      ['ON THE ROAD', hours, C.plum1],
+      ['NO-SHOWS', String(led.noShows), led.noShows ? C.red1 : C.plum1],
+      ['STOOD THEM UP', String(led.missed), led.missed ? C.red1 : C.plum1],
+      ['STOCK', `${state.inventory.length} items, ${state.inventory.filter((o) => o.price !== null).length} listed`, C.plum1],
+      ['TOMORROW', tomorrow.length ? `${tomorrow.length} meetup${tomorrow.length > 1 ? 's' : ''}, first ${clockText(tomorrow[0].tick)}` : 'nothing booked', C.plum1],
+      ['RENT', `$${state.rent} due in ${left} day${left === 1 ? '' : 's'}`, state.cash >= state.rent ? C.teal0 : C.red1],
+    ];
+    rows.forEach(([k, v, c], i) => {
+      ui.label(k, x, 58 + i * 12, C.teal1);
+      ui.labelRight(v, right, 58 + i * 12, c);
+    });
+    ui.labelCentre('Open chats go cold overnight.', MID.x, MID.w, 170, C.teal0);
+    ui.labelCentre('Anything agreed is booked for 9:00.', MID.x, MID.w, 180, C.teal0);
+    if (ui.button(MID.x + 87, 194, 80, 18, 'SLEEP')) {
       nextDay(this.state);
       this.activeThread = null;
       this.go('feed');
     }
+  }
+
+  private drawMap(): void {
+    const { ui, batch: b, state } = this;
+    const x = MID.x + 8, w = MID.w - 16, y = 36;
+    const here = ZONES.find((z) => z.id === state.zone) ?? ZONES[0];
+    ui.label('TOWN', x, 27, C.teal0);
+    ui.labelRight(`YOU ARE IN ${here.name}`, x + w, 27, C.teal1);
+    b.rect(x, y, w, 128, C.black);
+    b.rect(x + 1, y + 1, w - 2, 126, C.teal3);
+    // The river, then the roads.
+    for (let i = 0; i < 126; i += 2) b.rect(x + 66 + Math.round(Math.sin(i / 18) * 9) + Math.round(i * 0.12), y + 1 + i, 9, 2, C.sky);
+    for (const [from, to] of ROADS) {
+      const a = ZONES.find((z) => z.id === from)!, c = ZONES.find((z) => z.id === to)!;
+      const n = Math.max(Math.abs(c.x - a.x), Math.abs(c.y - a.y)) / 3;
+      for (let i = 0; i <= n; i++) b.rect(x + Math.round(a.x + ((c.x - a.x) * i) / n), y + Math.round(a.y + ((c.y - a.y) * i) / n), 2, 2, C.grey1);
+    }
+    const today = agenda(state).filter((m) => m.day === state.day);
+    for (const z of ZONES) {
+      const zx = x + z.x, zy = y + z.y;
+      const hot = ui.over(zx - 9, zy - 8, 20, 18);
+      const due = today.filter((m) => m.zone === z.id);
+      b.rect(zx - 5, zy - 5, 11, 11, C.black);
+      b.rect(zx - 4, zy - 4, 9, 9, z.id === HOME ? C.red2 : hot ? C.yellow : C.cream, AMBIENT);
+      if (z.id === HOME) b.rect(zx - 2, zy - 2, 5, 5, C.cream, FLAT);
+      ui.labelCentre(z.name, zx - 40, 80, zy + 8, C.plum1);
+      if (due.length) { b.rect(zx + 5, zy - 11, 7, 9, C.black); b.rect(zx + 6, zy - 10, 5, 7, C.yellow, FLAT); ui.label('!', zx + 6, zy - 10, C.red1); }
+      if (z.id === state.zone && Math.floor(this.time * 2) % 2 === 0) { b.rect(zx - 12, zy - 3, 7, 5, C.black); b.rect(zx - 11, zy - 2, 5, 3, C.red2, FLAT); }
+      if (hot) {
+        const block = driveBlock(state, z.id);
+        const who = due.map((m) => `${state.threads.find((t) => t.id === m.threadId)?.person.name ?? '?'} at ${clockText(m.tick)}`).join(', ');
+        ui.hint = block ? `${z.name}. ${who || 'Nothing booked here.'}` : `Drive to ${z.name}: ${travelTicks(state, state.zone, z.id) * 15} minutes. ${who}`;
+        if (ui.input.clicked && !block) drive(state, z.id);
+      }
+    }
+
+    ui.label('MEETUPS', x, 168, C.teal1);
+    const list = agenda(state);
+    if (list.length === 0) ui.label('None booked. Agree a price in a chat first.', x, 180, C.teal0);
+    list.slice(0, 3).forEach((m, i) => this.drawAgendaRow(m, x, 178 + i * 17, w));
+  }
+
+  private drawAgendaRow(m: Meetup, x: number, y: number, w: number): void {
+    const { ui, batch: b, state } = this;
+    const t = state.threads.find((th) => th.id === m.threadId);
+    if (!t) return;
+    const today = m.day === state.day;
+    const late = today && !reachable(state, m);
+    b.rect(x, y, w, 16, C.black);
+    b.rect(x + 1, y + 1, w - 2, 14, C.cream);
+    ui.label(today ? clockText(m.tick) : 'TMRW', x + 4, y + 4, late ? C.red1 : C.plum1);
+    ui.label(zoneName(m.zone).slice(0, 11), x + 40, y + 4, C.teal0);
+    ui.label(t.person.name.slice(0, 9), x + 112, y + 4, C.plum1);
+    if (ui.over(x, y, w - 62, 16)) {
+      const what = t.person.role === 'seller' ? `Buying a ${ITEMS[t.itemId].name} for $${t.dealPrice}.` : `Selling your ${ITEMS[t.itemId].name} for $${t.dealPrice}.`;
+      ui.hint = `${what} ${m.pickup ? 'They come to you.' : 'You go to them.'}${late ? ' You cannot make it in time.' : ''}`;
+    }
+    const block = meetBlock(state, m);
+    const far = today && state.zone !== m.zone;
+    if (block === '') {
+      const early = state.tick < m.tick ? ` You will wait until ${clockText(m.tick)}.` : '';
+      if (ui.button(x + w - 60, y + 1, 58, 14, 'MEET', true, `Go to the door.${early}`)) startMeeting(state, m.id);
+    } else if (far && driveBlock(state, m.zone) === '') {
+      const mins = travelTicks(state, state.zone, m.zone) * 15;
+      if (ui.button(x + w - 60, y + 1, 58, 14, `GO ${mins}M`, true, `Drive to ${zoneName(m.zone)}. ${mins} minutes.`)) drive(state, m.zone);
+    } else ui.button(x + w - 60, y + 1, 58, 14, today ? 'WAIT' : 'LATER', false, `Not now: ${block}.`);
+  }
+
+  private drawMeet(): void {
+    const { ui, batch: b, state } = this;
+    const meeting = state.meeting;
+    const t = this.thread();
+    const x = MID.x + 6, w = MID.w - 12;
+    if (!meeting || !t) return;
+    const m = state.meetups.find((mm) => mm.id === meeting.meetupId);
+    const said = t.log.slice(meeting.from);
+    const nobody = !said.some((l) => l.from === 'them');
+
+    // The scene: a wall, a floor, them on the left, the thing on a table.
+    b.rect(x - 2, 24, w + 4, 82, C.teal1);
+    for (let i = 0; i < w + 4; i += 12) b.rect(x - 2 + i, 24, 1, 62, C.teal0);
+    b.rect(x - 2, 86, w + 4, 20, C.teal0);
+    ui.label(zoneName(m?.zone ?? state.zone), x + 84, 27, C.lcd);
+    ui.labelRight(clockText(state.tick), x + w - 2, 27, C.lcd);
+    if (!nobody) {
+      b.rect(x + 14, 88, 60, 18, C.plum2, AMBIENT);
+      b.sprite(this.faceSprite(t.person), x + 12, 30, RELIEF);
+    }
+    b.rect(x + 112, 96, 112, 5, C.brown1, AMBIENT);
+    b.rect(x + 118, 101, 4, 5, C.brown0);
+    b.rect(x + 214, 101, 4, 5, C.brown0);
+    const shownItem = meeting.stage === 'juicer' && meeting.juicer ? meeting.juicer.goods.itemId : t.itemId;
+    const gone = t.person.role === 'buyer' && !state.inventory.some((o) => o.uid === t.stockUid);
+    if (!gone) b.sprite(ITEMS[shownItem].art, x + 136, 36, RELIEF, 2);
+
+    // What has been said since you got here, newest at the bottom.
+    const lines: { text: string; colour: number }[] = [];
+    for (const l of said) {
+      const colour = l.from === 'system' ? TONE_COLOUR[l.tone ?? 'plain'] : l.from === 'you' ? C.teal1 : C.plum1;
+      const text = l.from === 'them' ? `"${l.text}"` : l.text;
+      for (const piece of wrap(text, 39)) lines.push({ text: piece, colour });
+    }
+    lines.slice(-7).forEach((l, i) => ui.label(l.text, x + 2, 110 + i * 9, l.colour));
+
+    b.rect(x - 2, 176, w + 4, 54, C.teal2);
+    const opts = meetOptions(state);
+    const bw = opts.length === 1 ? 120 : Math.floor((w + 2) / opts.length) - 1;
+    opts.forEach((o, i) => {
+      const bx = opts.length === 1 ? x + (w - bw) / 2 : x - 1 + i * (bw + 1);
+      if (ui.button(bx, 182, bw, 18, o.label, o.enabled, o.enabled ? o.hint : `Not now: ${o.why}.`)) meetAct(state, o.key);
+    });
+    const what = t.person.role === 'seller' ? 'BUYING' : 'SELLING';
+    ui.label(`${what} ${ITEMS[t.itemId].name.toUpperCase()}  $${meeting.price}`, x + 2, 208, C.cream);
+    ui.labelRight(`CASH $${state.cash}`, x + w - 2, 208, C.cream);
+    ui.label(`TRUNK ${spaceUsed(state, 'trunk')}/${SPACE.trunk}`, x + 2, 218, C.lcd);
   }
 
   private drawFeed(): void {
@@ -347,8 +494,9 @@ export class DeskScreen {
 
     if (ui.button(x, 213, 60, 14, 'BACK')) this.go('stock');
     const to = o.where === 'shelf' ? 'trunk' : 'shelf';
-    const can = canMove(state, o, to) && !dayOver(state);
-    const moveHint = can ? 'Carry it out to the car, or back in. 15 minutes. You cannot work on things in the trunk.' : 'It does not fit there.';
+    const can = canMove(state, o, to) && !dayOver(state) && state.zone === HOME;
+    const moveHint = can ? 'Carry it out to the car, or back in. 15 minutes. You cannot work on things in the trunk.'
+      : state.zone === HOME ? 'It does not fit there.' : 'You are not at home.';
     if (ui.button(x + 64, 213, 80, 14, to === 'trunk' ? 'TO TRUNK' : 'TO SHELF', can, moveHint)) moveItem(state, o.uid, to);
   }
 
@@ -365,7 +513,8 @@ export class DeskScreen {
       if (this.unread(t)) b.rect(x + 3, y + 5, 5, 5, C.red2, FLAT);
       ui.label(t.person.name.slice(0, 11), x + 11, y + 4, C.plum1);
       ui.label(t.person.role === 'seller' ? 'BUY' : 'SELL', x + 80, y + 4, t.person.role === 'seller' ? C.teal1 : C.red1);
-      ui.label(ITEMS[t.itemId].name.slice(0, 14), x + 108, y + 4, C.teal0);
+      ui.label(ITEMS[t.itemId].name.slice(0, 8), x + 108, y + 4, C.teal0);
+      if (t.outcome === 'open' && t.replyBy !== null) ui.label(`BY ${clockText(t.replyBy)}`, x + 160, y + 4, t.replyBy - state.tick <= 2 ? C.red1 : C.teal1);
       ui.labelRight(t.outcome === 'open' ? `$${t.person.price}` : OUTCOME_TAG[t.outcome], x + w - 4, y + 4, t.outcome === 'open' ? C.red1 : C.grey0);
       if (hot) {
         ui.hint = t.person.role === 'seller' ? `You are buying a ${ITEMS[t.itemId].name}.` : `They want your ${ITEMS[t.itemId].name}.`;
@@ -410,7 +559,11 @@ export class DeskScreen {
 
     b.rect(x - 2, 24, w + 4, 14, C.teal2);
     ui.label(p.name, x + 2, 28, C.cream);
-    ui.label(p.role === 'seller' ? 'YOU ARE BUYING' : 'YOU ARE SELLING', x + 76, 28, C.lcd);
+    if (t.outcome === 'open' && t.replyBy !== null) {
+      const urgent = t.replyBy - state.tick <= 2;
+      ui.label(`REPLY BY ${clockText(t.replyBy)}`, x + 76, 28, urgent ? C.yellow : C.lcd);
+      if (ui.over(x + 76, 26, 90, 11)) ui.hint = 'Leave them waiting past this and they lose patience. Out of patience, they are gone.';
+    } else ui.label(p.role === 'seller' ? 'YOU ARE BUYING' : 'YOU ARE SELLING', x + 76, 28, C.lcd);
     if (ui.button(x + w - 50, 25, 50, 12, 'PROFILE', true, 'Read their page. People tell on themselves.')) { this.go('profile'); return; }
 
     // Log, drawn bottom-up so the newest line is always visible.
@@ -448,6 +601,23 @@ export class DeskScreen {
 
     // Reply area.
     b.rect(x - 2, 176, w + 4, 54, C.teal2);
+    if (t.outcome === 'agreed' && !waiting) {
+      const booked = meetupFor(state, t.id);
+      if (booked) {
+        const when = booked.day === state.day ? clockText(booked.tick) : `TOMORROW ${clockText(booked.tick)}`;
+        ui.labelCentre(`${booked.pickup ? 'THEY COME TO YOU' : zoneName(booked.zone)}  ${when}`, x, w, 186, C.yellow);
+        ui.labelCentre(`$${t.dealPrice} changes hands there.`, x, w, 198, C.cream);
+        if (ui.button(x + w / 2 - 40, 210, 80, 14, 'OPEN MAP')) this.go('map');
+        return;
+      }
+      const slots = slotOptions(state, t);
+      const where = t.person.role === 'buyer' && !t.delivery ? 'They come to you. Be home.' : `You drive to ${zoneName(t.person.zone)}.`;
+      ui.labelCentre(`WHEN? ${where}`, x, w, 179, C.cream);
+      slots.forEach((sl, i) => {
+        if (ui.button(x + (i % 2) * 122, 190 + Math.floor(i / 2) * 18, 120, 16, sl.label, true, 'Fix the time. Miss it and it costs you Rep.')) schedule(state, t.id, sl.key);
+      });
+      return;
+    }
     if (t.outcome !== 'open' && !waiting) {
       ui.labelCentre(t.outcome === 'deal' ? 'DEAL DONE' : OUTCOME_TAG[t.outcome], x, w, 188, t.outcome === 'deal' || t.outcome === 'reported' ? C.yellow : C.cream, 2);
       if (ui.button(x + w / 2 - 40, 210, 80, 14, 'BACK TO FEED')) this.go('feed');
@@ -495,19 +665,22 @@ export class DeskScreen {
   private drawTabs(): void {
     const { ui, state } = this;
     const y = 238;
-    if (ui.button(MID.x, y, 34, 26, 'FEED', true, 'Listings near you.')) this.go('feed');
+    if (ui.button(MID.x, y, 32, 26, 'FEED', true, 'Listings near you.')) this.go('feed');
     const selling = state.inventory.filter((o) => o.price !== null).length;
-    if (ui.button(MID.x + 36, y, 38, 26, 'STOCK', true, `What you own. ${selling} of ${state.inventory.length} listed for sale.`)) this.go('stock');
+    if (ui.button(MID.x + 34, y, 36, 26, 'STOCK', true, `What you own. ${selling} of ${state.inventory.length} listed for sale.`)) this.go('stock');
     const unread = state.threads.filter((t) => this.unread(t)).length;
-    if (ui.button(MID.x + 76, y, 50, 26, unread ? `INBOX ${unread}` : 'INBOX', true, 'Every conversation, newest first.')) this.go('inbox');
+    if (ui.button(MID.x + 72, y, 48, 26, unread ? `INBOX ${unread}` : 'INBOX', true, 'Every conversation, newest first.')) this.go('inbox');
+    const due = agenda(state).some((m) => m.day === state.day && state.tick >= m.tick - 4);
+    const flash = due && Math.floor(this.time * 2) % 2 === 0;
+    if (ui.button(MID.x + 122, y, 28, 26, flash ? 'MAP!' : 'MAP', true, due ? 'Someone is expecting you soon.' : 'The town, and where you have to be.')) this.go('map');
     state.threads.slice(-2).forEach((t, i) => {
-      const x = MID.x + 128 + i * 63;
+      const x = MID.x + 152 + i * 51;
       const active = this.page === 'chat' && this.activeThread === t.id;
-      ui.panel(x, y, 62, 26, active ? C.red2 : C.red0, active ? C.red3 : C.red1, C.plum2);
-      ui.label(t.person.name.slice(0, 8), x + 4, y + 4, C.cream);
-      ui.label(t.outcome === 'open' ? `$${t.person.price}` : OUTCOME_TAG[t.outcome].slice(0, 8), x + 4, y + 15, t.outcome === 'open' ? C.yellow : C.grey1);
-      if (this.unread(t)) this.batch.rect(x + 54, y + 4, 5, 5, C.yellow, FLAT);
-      if (ui.over(x, y, 62, 26)) {
+      ui.panel(x, y, 50, 26, active ? C.red2 : C.red0, active ? C.red3 : C.red1, C.plum2);
+      ui.label(t.person.name.slice(0, 7), x + 4, y + 4, C.cream);
+      ui.label(t.outcome === 'open' ? `$${t.person.price}` : OUTCOME_TAG[t.outcome].slice(0, 7), x + 4, y + 15, t.outcome === 'open' ? C.yellow : C.grey1);
+      if (this.unread(t)) this.batch.rect(x + 42, y + 4, 5, 5, C.yellow, FLAT);
+      if (ui.over(x, y, 50, 26)) {
         ui.hint = `Chat with ${t.person.name}.`;
         if (ui.input.clicked) this.openChat(t);
       }
@@ -517,7 +690,7 @@ export class DeskScreen {
   private drawPortrait(): void {
     const { ui, batch: b, state } = this;
     const x = RIGHT.x, w = RIGHT.w;
-    const t = this.page === 'chat' || this.page === 'profile' ? this.thread() : null;
+    const t = this.page === 'chat' || this.page === 'profile' || this.page === 'meet' ? this.thread() : null;
     const mine = this.page === 'item' ? this.owned() : null;
     ui.redPanel(x, 6, w, 14);
     ui.labelCentre(t ? t.person.name.toUpperCase() : 'NO SIGNAL', x, w, 10, C.cream);
@@ -567,7 +740,7 @@ export class DeskScreen {
     const today = state.news.filter((n) => n.day === state.day).reverse();
     if (t || today.length === 0) {
       const nothingUp = state.inventory.length > 0 && state.inventory.every((o) => o.price === null);
-      const idle = t ? 'Hover a reply to read what you would say.'
+      const idle = this.page === 'meet' ? 'Hover a choice to see what it means.' : t ? 'Hover a reply to read what you would say.'
         : nothingUp ? 'Nobody knows you are selling. Open STOCK, pick something and list it.'
           : 'Rent is due Sunday. Buy low, sell high, and check your inbox.';
       wrap(idle, 17).slice(0, 9).forEach((l, i) => ui.label(l, x + 9, 167 + i * 10, C.plum1));

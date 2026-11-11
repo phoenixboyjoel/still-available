@@ -72,8 +72,6 @@ export const TRUNK_SPACE = 4;
 /** Flip actions, in 15-minute ticks. Each Hustle level takes `HUSTLE_SAVING` off, down to one tick. */
 export const FLIP_TICKS = { clean: 2, photos: 2, title: 1 };
 export const HUSTLE_SAVING = 0.15;
-/** Dropping something off takes this long, less one tick per Hustle level. */
-export const DELIVER_TICKS = 6;
 
 /** Buyer interest in one of your listings. */
 export const INTEREST = {
@@ -98,7 +96,7 @@ export const STAT_LABELS: Record<StatId, string> = { charm: 'CHARM', eye: 'EYE',
 export const STAT_HINTS: Record<StatId, string> = {
   charm: 'CHARM: respect comes faster, and you read people better. Grows with deals and listening.',
   eye: 'EYE: see the real condition, then defects, then fakes. Grows by buying and spotting flaws.',
-  hustle: 'HUSTLE: cleaning, repairs and drop-offs take less time. Grows by doing them.',
+  hustle: 'HUSTLE: cleaning and repairs take less time, and at level 2 so does driving. Grows by doing.',
 };
 /** Each Charm level adds this share to respect you earn. */
 export const CHARM_RESPECT = 0.2;

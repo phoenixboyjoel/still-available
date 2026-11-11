@@ -2,7 +2,8 @@ import { describe as suite, expect, it } from 'vitest';
 import { ARCHETYPES, FEED_SIZE } from '../src/content/archetypes.ts';
 import { INTEREST, SHELF_SPACE, STAT_XP, TRUNK_SPACE } from '../src/content/flipping.ts';
 import { ITEMS } from '../src/content/items.ts';
-import { act, flip, flipOptions, moveItem, newGame, nextDay, openThread, optionsFor, setPrice, spawn, wait } from '../src/sim/game.ts';
+import { act, closeNow, flip, flipOptions, moveItem, newGame, nextDay, openThread, optionsFor, setPrice, spawn, wait } from '../src/sim/game.ts';
+import { agenda, drive, meetAct, meetBlock, meetOptions, schedule, slotOptions, startMeeting } from '../src/sim/meetup.ts';
 import { PRNG } from '../src/sim/prng.ts';
 import { describe, guess, interest, issues, plainGoods, spaceUsed, worth } from '../src/sim/stock.ts';
 import { CATEGORIES, TICKS_PER_DAY } from '../src/sim/types.ts';
@@ -117,6 +118,7 @@ suite('what you can see', () => {
     const t = spawn(state, 'estateGrandma', 'cards', { fake: true });
     while (t.pending) act(state, t.id, optionsFor(state, t)[0].key);
     act(state, t.id, 'accept');
+    closeNow(state, t);
     expect(t.outcome).toBe('deal');
     expect(t.log.some((m) => m.text.includes('fake'))).toBe(true);
     expect(stock(state, 'cards').fake).toBe(true);
@@ -254,6 +256,7 @@ suite('space', () => {
       const t = spawn(state, 'estateGrandma', id);
       while (t.pending) act(state, t.id, optionsFor(state, t)[0].key);
       act(state, t.id, 'accept');
+      closeNow(state, t);
       expect(t.outcome).toBe('deal');
     }
     expect(spaceUsed(state, 'shelf')).toBe(SHELF_SPACE);
@@ -266,6 +269,7 @@ suite('space', () => {
     const small = spawn(state, 'estateGrandma', 'vase');
     while (small.pending) act(state, small.id, optionsFor(state, small)[0].key);
     act(state, small.id, 'accept');
+    closeNow(state, small);
     expect(small.outcome).toBe('deal');
     expect(stock(state, 'vase').where).toBe('trunk');
   });
@@ -292,7 +296,19 @@ suite('a whole week of random play', () => {
         let guard = 0;
         while (state.tick < TICKS_PER_DAY && guard++ < 400) {
           const roll = rng.next();
-          if (roll < 0.2 && state.inventory.length > 0) {
+          const unbooked = state.threads.find((t) => t.outcome === 'agreed' && slotOptions(state, t).length > 0);
+          const ready = agenda(state).find((m) => meetBlock(state, m) === '');
+          if (state.meeting) {
+            const opts = meetOptions(state).filter((o) => o.enabled);
+            expect(opts.length).toBeGreaterThan(0);
+            expect(meetAct(state, rng.pick(opts).key)).toBe(true);
+          } else if (unbooked) {
+            expect(schedule(state, unbooked.id, rng.pick(slotOptions(state, unbooked)).key)).not.toBeNull();
+          } else if (ready && roll < 0.7) {
+            expect(startMeeting(state, ready.id)).toBe(true);
+          } else if (roll < 0.12 && agenda(state).some((m) => m.day === state.day)) {
+            drive(state, rng.pick(agenda(state).filter((m) => m.day === state.day)).zone);
+          } else if (roll < 0.2 && state.inventory.length > 0) {
             const o = rng.pick(state.inventory);
             if (o.price === null) setPrice(state, o.uid, Math.round(worth(o) * rng.range(0.6, 1.5)));
             else { const f = flipOptions(state, o).filter((x) => x.enabled); if (f.length) flip(state, o.uid, rng.pick(f).action); }
@@ -316,6 +332,7 @@ suite('a whole week of random play', () => {
           expect(spaceUsed(state, 'shelf')).toBeLessThanOrEqual(SHELF_SPACE);
           expect(spaceUsed(state, 'trunk')).toBeLessThanOrEqual(TRUNK_SPACE);
           for (const o of state.inventory) if (ITEMS[o.itemId].size === 'L') expect(o.where).toBe('shelf');
+          for (const t of state.threads) expect(t.person.patience).toBeGreaterThanOrEqual(-3);
         }
         expect(state.tick).toBeLessThanOrEqual(TICKS_PER_DAY + 16);
         nextDay(state);

@@ -6,7 +6,9 @@ import { ITEM_ART } from '../src/art/items.ts';
 import { ARCHETYPES, BUYER_WEIGHTS, SELLER_WEIGHTS, reactionFor } from '../src/content/archetypes.ts';
 import { DEFECTS, INTEREST, SHELF_SPACE, SIZE_UNITS } from '../src/content/flipping.ts';
 import { ITEMS, STARTER_STOCK } from '../src/content/items.ts';
+import { MEET_LINES, MEET_NOTES, STAY_OFFERS } from '../src/content/lines/meetup.ts';
 import { PLAYER_LINES, TACTIC_LABELS } from '../src/content/lines/player.ts';
+import { HOME, ROADS, SLOT_TICKS, ZONES } from '../src/content/town.ts';
 import { BUYER_TACTICS, CATEGORIES, LINE_BUCKETS, SCENE_IDS, SELLER_TACTICS } from '../src/sim/types.ts';
 import type { Tactic } from '../src/sim/types.ts';
 
@@ -154,6 +156,37 @@ for (const role of ['seller', 'buyer'] as const) {
     if (label.length > (priced ? 4 : MAX_LABEL)) err(`label "${label}" is too long for its button`);
   }
 }
+
+// Step 4: the town and what people say in person.
+if (!ZONES.some((z) => z.id === HOME)) err('no home zone');
+if (new Set(ZONES.map((z) => z.id)).size !== ZONES.length) err('duplicate zone id');
+for (const z of ZONES) {
+  checkText(`zone ${z.id}`, z.name);
+  if (z.name.length > 13) err(`zone ${z.id}: name is over 13 characters`);
+  // The name is centred under the marker and must stay inside the 238x128 map panel.
+  const half = (z.name.length * 6) / 2;
+  if (z.x - half < 2 || z.x + half > 236 || z.y < 12 || z.y > 112) err(`zone ${z.id}: marker or label falls off the map`);
+}
+for (const [a, b] of ROADS) if (!ZONES.some((z) => z.id === a) || !ZONES.some((z) => z.id === b)) err(`road ${a}-${b} names an unknown zone`);
+for (const [role, bank] of Object.entries(MEET_LINES)) {
+  for (const [key, lines] of Object.entries(bank) as [string, readonly string[]][]) {
+    if (lines.length === 0) err(`meetup lines ${role}.${key}: empty`);
+    lines.forEach((l) => checkText(`meetup ${role}.${key}`, l));
+  }
+}
+Object.entries(MEET_NOTES).forEach(([k, l]) => checkText(`meetup note ${k}`, l));
+for (const [id, a] of Object.entries(ARCHETYPES)) {
+  const at = `archetype ${id}`;
+  if (a.replyWindow < 2 || a.replyWindow > 56) err(`${at}: replyWindow ${a.replyWindow} is out of range`);
+  for (const k of ['noShow', 'doorHaggle'] as const) if (a[k] < 0 || a[k] > 1) err(`${at}: ${k} is not a chance`);
+  if (a.stay !== undefined && (a.role !== 'seller' || a.stay < 0 || a.stay > 1)) err(`${at}: stay must be a chance, on a seller`);
+  if (a.stay && !(STAY_OFFERS[id]?.length > 0)) err(`${at}: can ask you to stay but has no line for it`);
+}
+for (const [id, lines] of Object.entries(STAY_OFFERS)) {
+  if (!ARCHETYPES[id]?.stay) warns.push(`stay offer for ${id}, who never asks`);
+  lines.forEach((l) => checkText(`stay offer ${id}`, l));
+}
+if (SLOT_TICKS.some((t, i) => t <= (SLOT_TICKS[i - 1] ?? 0) || t >= 56)) err('slot ticks must rise and fall inside the day');
 
 for (const w of warns) console.log(`WARN  ${w}`);
 for (const e of errors) console.log(`ERROR ${e}`);

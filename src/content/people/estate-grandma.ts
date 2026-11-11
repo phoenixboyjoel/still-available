@@ -12,6 +12,10 @@ export const estateGrandma: ArchetypeDef = {
   limitPct: [0.5, 0.7],
   startMood: [1, 2],
   startReal: [40, 55],
+  replyWindow: 24,
+  noShow: 0.02,
+  doorHaggle: 0,
+  stay: 0.55,
   reactions: {
     lowball: { mood: -2, patience: -1, real: -20, concede: 0.5 },
     flaw: { mood: -1, patience: -1, real: -10, concede: 0.3 },
@@ -87,5 +91,6 @@ export const estateGrandma: ArchetypeDef = {
     callback: ['Oh dont go. {price}? I just want it to have a home.'],
     hot: ['That was unkind. I dont know why people are unkind on here.', 'Oh dear. That hurt my feelings a little.'],
     soft: ['Bless you. {price}, and I will not hear another word.', 'You are a good one. {price} dear.'],
+    nudge: ['Hello dear, are you still there?', 'I am not sure if my message sent. Hello?'],
   },
 };

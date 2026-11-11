@@ -12,6 +12,9 @@ export const freebieSeeker: ArchetypeDef = {
   limitPct: [0.2, 0.4],
   startMood: [0, 1],
   startReal: [45, 55],
+  replyWindow: 8,
+  noShow: 0.25,
+  doorHaggle: 0.4,
   reactions: {
     lowball: { mood: -2, patience: -1, real: -10, concede: 0.05 },
     fair: { mood: -1, patience: -1, real: -4, concede: 0.25 },
@@ -58,5 +61,6 @@ export const freebieSeeker: ArchetypeDef = {
     callback: ['Wait! {price}! Final offer and I will leave a nice review!'],
     hot: ['EXCUSE me? I am leaving a review.', 'I have never been spoken to like this on here.'],
     soft: ['You are an ANGEL. {price} and five stars!', 'Oh my gosh yes! {price}! Thank you!!'],
+    nudge: ['Hello?? I really need this!', 'Are you there? Please!'],
   },
 };

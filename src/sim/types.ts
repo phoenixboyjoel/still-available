@@ -22,8 +22,8 @@ export interface Reaction {
   concede: number;
 }
 
-export type LineBucket = 'open' | 'bad' | 'counter' | 'neutral' | 'warm' | 'deal' | 'block' | 'callback' | 'hot' | 'soft';
-export const LINE_BUCKETS: LineBucket[] = ['open', 'bad', 'counter', 'neutral', 'warm', 'deal', 'block', 'callback', 'hot', 'soft'];
+export type LineBucket = 'open' | 'bad' | 'counter' | 'neutral' | 'warm' | 'deal' | 'block' | 'callback' | 'hot' | 'soft' | 'nudge';
+export const LINE_BUCKETS: LineBucket[] = ['open', 'bad', 'counter', 'neutral', 'warm', 'deal', 'block', 'callback', 'hot', 'soft', 'nudge'];
 
 export type TypingStyle = 'plain' | 'caps' | 'lower' | 'ellipses' | 'excited';
 
@@ -92,6 +92,14 @@ export interface ArchetypeDef {
   limitPct: [number, number];
   startMood: [number, number];
   startReal: [number, number];
+  /** Ticks they wait for your reply before nudging you and losing patience. */
+  replyWindow: number;
+  /** Chance they do not turn up to a meetup. */
+  noShow: number;
+  /** Chance they try to change the price at the door. */
+  doorHaggle: number;
+  /** Sellers: chance they ask you to stay and look at more once you have paid. */
+  stay?: number;
   /** Overrides on top of the role's base table. */
   reactions: Partial<Record<ReactTactic, Reaction>>;
   hot: Quirk[];
@@ -199,6 +207,62 @@ export interface Person {
   stars: number;
   /** Names of other things on their profile. Flavour. */
   alsoSelling: string[];
+  /** Where in town they are. */
+  zone: string;
+}
+
+export interface Zone { id: string; name: string; x: number; y: number }
+
+/** An appointment to hand something over. */
+export interface Meetup {
+  id: number;
+  threadId: number;
+  day: number;
+  tick: number;
+  zone: string;
+  /** They come to your place. */
+  pickup: boolean;
+  state: 'set' | 'done' | 'missed';
+  /** A pickup buyer has knocked. */
+  rang: boolean;
+}
+
+export type MeetStage = 'door' | 'inspect' | 'cash' | 'stay' | 'juicer' | 'over';
+
+/** The in-person scene, while it is happening. Its lines go into the thread's log. */
+export interface Meeting {
+  meetupId: number;
+  threadId: number;
+  stage: MeetStage;
+  /** Index into the thread log where this scene starts. */
+  from: number;
+  /** The price as it stands at the door. */
+  price: number;
+  /** What they are trying to change it to, if they are. */
+  doorPrice: number | null;
+  pointed: boolean;
+  /** The buyer's cash is counterfeit. */
+  funny: boolean;
+  /** What staying turned up. */
+  juicer: { goods: ItemState; price: number } | null;
+  /** What you bought will not fit in the trunk: you drive it home when you leave. */
+  haulHome: boolean;
+}
+
+export interface MeetOption { key: string; label: string; enabled: boolean; why: string; hint: string }
+export interface SlotOption { key: string; label: string; day: number; tick: number }
+
+/** What happened today, for the end-of-day summary. */
+export interface Ledger {
+  startCash: number;
+  bought: number;
+  sold: number;
+  spent: number;
+  earned: number;
+  noShows: number;
+  missed: number;
+  /** Ticks spent driving. */
+  driven: number;
 }
 
 export interface Listing {
@@ -222,7 +286,8 @@ export interface Msg {
   tone?: Tone;
 }
 
-export type Outcome = 'open' | 'deal' | 'ghosted' | 'blocked' | 'walked' | 'scammed' | 'reported' | 'gone';
+/** `agreed` is a price settled in chat with the handover still to come; `deal` is done. */
+export type Outcome = 'open' | 'agreed' | 'deal' | 'ghosted' | 'blocked' | 'walked' | 'scammed' | 'reported' | 'gone';
 
 export type Pending = { kind: 'question'; id: string } | { kind: 'tangent'; id: string } | null;
 
@@ -243,6 +308,10 @@ export interface Thread {
   pending: Pending;
   /** Ids of questions, tangents and moves already played in this thread. */
   used: string[];
+  /** Today's tick by which they expect an answer, while it is your turn. */
+  replyBy: number | null;
+  /** You offered to drop it off: the meetup is at their place. */
+  delivery: boolean;
 }
 
 export interface OwnedItem extends ItemState {
@@ -294,6 +363,11 @@ export interface GameState {
   listings: Listing[];
   threads: Thread[];
   contacts: Contact[];
+  /** Which zone you are in. */
+  zone: string;
+  meetups: Meetup[];
+  meeting: Meeting | null;
+  ledger: Ledger;
   nextId: number;
 }
 

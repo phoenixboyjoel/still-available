@@ -13,6 +13,9 @@ export const scammer: ArchetypeDef = {
   limitPct: [1.5, 1.5],
   startMood: [1, 1],
   startReal: [50, 50],
+  replyWindow: 8,
+  noShow: 0,
+  doorHaggle: 0,
   reactions: {},
   hot: [{ id: 'hot-firm', tactic: 'firm', hint: 'Profile created this week. No photo. 0 listings.' }],
   soft: [{ id: 'soft-deliver', tactic: 'deliver', hint: 'Location: "Abroad on a mission". Friends: 3.' }],
@@ -39,5 +42,6 @@ export const scammer: ArchetypeDef = {
     callback: ['Wait dear. I add more. {price}.'],
     hot: ['Why are you being difficult. Kindly proceed.'],
     soft: ['Yes yes. Only send the shipping agent fee first.'],
+    nudge: ['Kindly respond dear seller.', 'Hello? The mover is waiting.'],
   },
 };

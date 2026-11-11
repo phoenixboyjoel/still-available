@@ -1,5 +1,5 @@
 import { ARCHETYPES, COMBOS, HOT, KIN, RARITY_LABEL, RARITY_LEVEL, RARITY_REAL, SOFT, reactionFor } from '../content/archetypes.ts';
-import { CHARM_RESPECT, DELIVER_TICKS, FLAW_FLOOR_CUT } from '../content/flipping.ts';
+import { CHARM_RESPECT, FLAW_FLOOR_CUT } from '../content/flipping.ts';
 import { ITEMS } from '../content/items.ts';
 import { PLAYER_LINES, TACTIC_LABELS, TANGENT_REPLIES } from '../content/lines/player.ts';
 import type { PRNG } from './prng.ts';
@@ -128,7 +128,7 @@ export function tacticOptions(thread: Thread, ctx: HaggleContext): TacticOption[
     else if (!why && tactic === 'flaw' && ctx.issue === null) why = 'you cannot see anything wrong with it';
     const bank = PLAYER_LINES[p.role][tactic] ?? ['...'];
     const line = fill(bank[(thread.log.length + i) % bank.length], thread, offer, ctx.issue ?? '');
-    const ticks = tactic === 'deliver' ? Math.max(2, DELIVER_TICKS - ctx.hustle) : TICKS[tactic] ?? 1;
+    const ticks = TICKS[tactic] ?? 1;
     const name = TACTIC_LABELS[p.role][tactic];
     const label = offer !== null && tactic !== 'accept' ? `${name} $${offer}` : name;
     return { key: tactic, label, offer, enabled: why === '', why, line, ticks, wide: false };
@@ -137,6 +137,16 @@ export function tacticOptions(thread: Thread, ctx: HaggleContext): TacticOption[
 
 export function openingLine(thread: Thread, rng: PRNG): string {
   return theirLine(thread, 'open', rng, null);
+}
+
+/** What they send when you leave them waiting. */
+export function nudgeLine(thread: Thread, rng: PRNG): string {
+  return theirLine(thread, 'nudge', rng, null);
+}
+
+/** A line that is not from an archetype's bank, said in their typing style. */
+export function inVoice(thread: Thread, template: string, offer: number | null): string {
+  return applyStyle(fill(template, thread, offer), thread.person.style);
 }
 
 export interface Said { from: 'you' | 'them' | 'system'; text: string; tone?: Tone }
@@ -256,7 +266,7 @@ export function step(thread: Thread, opt: TacticOption, rng: PRNG, ctx: HaggleCo
   if (tactic === 'accept') {
     thread.dealPrice = p.price;
     if (arch.scam) return close('scammed', 'deal', 'The payment never clears. Scammed.', 'bad');
-    return close('deal', 'deal', `Deal: $${p.price}`, 'good');
+    return close('agreed', 'deal', `Agreed at $${p.price}. Set up the meetup.`, 'good');
   }
 
   if (tactic === 'walk') {
@@ -317,7 +327,7 @@ export function step(thread: Thread, opt: TacticOption, rng: PRNG, ctx: HaggleCo
     thread.dealPrice = opt.offer;
     p.price = opt.offer;
     noteRealOne();
-    return close('deal', 'deal', `Deal: $${opt.offer}`, 'good');
+    return close('agreed', 'deal', `Agreed at $${opt.offer}. Set up the meetup.`, 'good');
   }
 
   const bucket: LineBucket = hot ? 'hot' : soft ? 'soft' : r.mood < 0 ? 'bad' : moved ? 'counter' : r.mood > 0 ? 'warm' : 'neutral';

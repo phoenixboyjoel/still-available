@@ -3,6 +3,7 @@ import {
   SECOND_DEFECT_CHANCE, SHELF_SPACE, SIZE_UNITS, TRUNK_SPACE,
 } from '../content/flipping.ts';
 import { ITEMS } from '../content/items.ts';
+import { MEET } from '../content/town.ts';
 import type { PRNG } from './prng.ts';
 import { CONDITIONS } from './types.ts';
 import type { DefectDef, GameState, Habits, ItemState, OwnedItem } from './types.ts';
@@ -99,6 +100,22 @@ export function describe(state: GameState, g: ItemState, owned: boolean): string
   if (g.dirty) out.push('Filthy.');
   if (ITEMS[g.itemId].fakeable) out.push(!s.fake ? 'Real? Cannot tell.' : g.fake ? 'A FAKE.' : 'Genuine.');
   return out;
+}
+
+/**
+ * Looking it over in person, before you pay. Condition and defects are plain to see; a fake still
+ * takes an eye, though less of one than photos do. `worth` is its value as far as you can tell.
+ */
+export function inspect(state: GameState, g: ItemState): { lines: string[]; worse: boolean; worth: number } {
+  const insight = state.stats.eye.level + state.scenes[ITEMS[g.itemId].scene].level + MEET.inPersonInsight;
+  const seenFake = g.fake && insight >= INSIGHT.fake;
+  const lines: string[] = [];
+  const down = CONDITIONS.indexOf(g.cond) < CONDITIONS.indexOf(g.listed);
+  lines.push(g.cond === g.listed ? `${CONDITION_LABEL[g.cond]}, as listed.` : `${CONDITION_LABEL[g.cond]}, not ${CONDITION_LABEL[g.listed]}.`);
+  for (const id of g.defects) lines.push(`Has ${defectDef(g.itemId, id)?.label ?? id}.`);
+  if (g.dirty) lines.push('Filthy.');
+  if (ITEMS[g.itemId].fakeable) lines.push(seenFake ? 'And it is a FAKE.' : insight >= INSIGHT.fake ? 'Genuine.' : 'Looks real to you.');
+  return { lines, worse: down || g.defects.length > 0 || seenFake, worth: worth({ ...g, fake: seenFake }) };
 }
 
 /** What you learn when it is in your hands, compared with what the listing said. */

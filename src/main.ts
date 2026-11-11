@@ -5,6 +5,7 @@ import { PixelRenderer } from './render/pixel-renderer.ts';
 import type { Quality } from './render/pixel-renderer.ts';
 import { DeskScreen } from './screens/desk.ts';
 import { act, flip, flipOptions, newGame, optionsFor, setPrice, spawn } from './sim/game.ts';
+import { agenda, drive, meetAct, meetOptions, schedule, slotOptions, startMeeting } from './sim/meetup.ts';
 import { makeRandomSeedString } from './sim/prng.ts';
 import { worth } from './sim/stock.ts';
 import type { FlipAction } from './sim/types.ts';
@@ -88,5 +89,13 @@ Object.assign(window, {
     flip: (uid: number, action: FlipAction) => flip(state, uid, action),
     work: (uid: number) => flipOptions(state, state.inventory.find((o) => o.uid === uid)!),
     worth,
+    /** Town: game.slots(threadId), game.schedule(threadId, 'asap'), game.drive('river'), game.meet(meetupId), game.meetAct('pay'). */
+    slots: (threadId: number) => slotOptions(state, state.threads.find((t) => t.id === threadId)!),
+    schedule: (threadId: number, key: string) => schedule(state, threadId, key),
+    agenda: () => agenda(state),
+    drive: (zone: string) => drive(state, zone),
+    meet: (meetupId: number) => startMeeting(state, meetupId),
+    meetOptions: () => meetOptions(state),
+    meetAct: (key: string) => meetAct(state, key),
   },
 });

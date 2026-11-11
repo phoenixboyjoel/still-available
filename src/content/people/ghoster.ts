@@ -13,6 +13,9 @@ export const ghoster: ArchetypeDef = {
   limitPct: [0.95, 1.0],
   startMood: [0, 1],
   startReal: [45, 55],
+  replyWindow: 4,
+  noShow: 0.45,
+  doorHaggle: 0.05,
   reactions: {
     lowball: { mood: 0, patience: -1, real: 0, concede: 0.6 },
     fair: { mood: 0, patience: -1, real: 0, concede: 0.6 },
@@ -44,5 +47,6 @@ export const ghoster: ArchetypeDef = {
     callback: ['wait is it still available'],
     hot: ['ok i have to go'],
     soft: ['oh that would be amazing. {price} works', 'yes!! {price} if you can drop it off'],
+    nudge: ['hello?', 'still available?'],
   },
 };

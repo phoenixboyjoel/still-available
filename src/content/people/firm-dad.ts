@@ -12,6 +12,10 @@ export const firmDad: ArchetypeDef = {
   limitPct: [0.62, 0.78],
   startMood: [-1, 0],
   startReal: [35, 50],
+  replyWindow: 12,
+  noShow: 0.03,
+  doorHaggle: 0.1,
+  stay: 0.3,
   reactions: {
     lowball: { mood: -2, patience: -2, real: -15, concede: 0.05 },
     flaw: { mood: -1, patience: -1, real: -4, concede: 0.2 },
@@ -93,5 +97,6 @@ export const firmDad: ArchetypeDef = {
     callback: ['Hang on hang on. {price}. Thats as low as I go.', 'Wait. {kin} is on me about the garage. {price} and its yours.'],
     hot: ['Thats it. I TOLD you. Its in the ad in capital letters.', 'You people are all the same. Unbelievable.'],
     soft: ['See, now youre talking my language. {price} for you.', 'Thats what I like to hear. I can work with that. {price}.'],
+    nudge: ['Still there? I got other people asking.', 'Hello? Yes or no.'],
   },
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARCHETYPES, RARITY_REAL } from '../src/content/archetypes.ts';
-import { act, newGame, nextDay, optionsFor, spawn, START_CASH } from '../src/sim/game.ts';
+import { act, closeNow, newGame, nextDay, optionsFor, spawn, START_CASH } from '../src/sim/game.ts';
 import { PRNG } from '../src/sim/prng.ts';
 import type { GameState, Thread } from '../src/sim/types.ts';
 
@@ -24,6 +24,8 @@ function play(seed: string, archetype: string, keys: string[]): { state: GameSta
     if (t.outcome !== 'open') break;
     act(state, t.id, k);
   }
+  // Step 4 made the handover a meetup; these tests are about the haggle, so settle it on the spot.
+  closeNow(state, t);
   return { state, t };
 }
 
@@ -55,7 +57,7 @@ describe('negotiation', () => {
         expect(t.person.mood).toBeGreaterThanOrEqual(-3);
         expect(t.person.realOne).toBeGreaterThanOrEqual(0);
         expect(t.person.realOne).toBeLessThanOrEqual(100);
-        if (t.outcome === 'deal') {
+        if (t.outcome === 'agreed') {
           const p = t.person;
           if (p.role === 'seller') expect(t.dealPrice!).toBeGreaterThanOrEqual(Math.floor(p.limit * 0.8) - 5);
           else expect(t.dealPrice!).toBeLessThanOrEqual(Math.ceil(p.limit * 1.2) + 5);
@@ -148,6 +150,7 @@ describe('negotiation', () => {
     expect(a.stockUid).toBe(b.stockUid);
     const cash = state.cash;
     act(state, a.id, 'accept');
+    closeNow(state, a);
     expect(a.outcome).toBe('deal');
     expect(state.cash).toBe(cash + a.dealPrice!);
     expect(state.inventory.some((i) => i.uid === a.stockUid)).toBe(false);
@@ -174,6 +177,7 @@ describe('negotiation', () => {
     clearPending(state, t);
     t.person.realOne = 90;
     act(state, t.id, 'accept');
+    closeNow(state, t);
     expect(t.outcome).toBe('deal');
     expect(state.contacts.some((c) => c.name === t.person.name && c.standing === 'realOne')).toBe(true);
     nextDay(state);

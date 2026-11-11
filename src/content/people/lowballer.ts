@@ -12,6 +12,9 @@ export const lowballer: ArchetypeDef = {
   limitPct: [0.7, 0.95],
   startMood: [0, 1],
   startReal: [40, 50],
+  replyWindow: 10,
+  noShow: 0.12,
+  doorHaggle: 0.45,
   reactions: {
     lowball: { mood: 0, patience: -1, real: 2, concede: 0.12 },
     firm: { mood: 0, patience: -1, real: 6, concede: 0.3 },
@@ -50,5 +53,6 @@ export const lowballer: ArchetypeDef = {
     callback: ['wait wait. {price}. final'],
     hot: ['dont do that. just give me a number', 'yeah no. that stuff doesnt work on me'],
     soft: ['alright respect. {price}', 'ok you got me. {price}'],
+    nudge: ['??', 'so is that a yes'],
   },
 };

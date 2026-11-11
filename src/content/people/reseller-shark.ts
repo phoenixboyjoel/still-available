@@ -11,6 +11,9 @@ export const resellerShark: ArchetypeDef = {
   limitPct: [0.82, 0.92],
   startMood: [0, 0],
   startReal: [30, 45],
+  replyWindow: 6,
+  noShow: 0.1,
+  doorHaggle: 0.3,
   reactions: {
     lowball: { mood: -1, patience: -2, real: -6, concede: 0 },
     fair: { mood: 0, patience: -1, real: 2, concede: 0.3 },
@@ -72,5 +75,6 @@ export const resellerShark: ArchetypeDef = {
     callback: ['fine. {price}. last one'],
     hot: ['see this is why i dont do chat', 'no. and now its a no on everything'],
     soft: ['ok fair. {price}', 'respect. {price} and were done'],
+    nudge: ['?', 'need an answer. got 2 others in my dms'],
   },
 };
