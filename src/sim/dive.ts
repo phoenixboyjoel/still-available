@@ -1,8 +1,10 @@
 import { ITEMS } from '../content/items.ts';
-import { DIVE, DUMP_HABITS, FRAGILE, GLASS_SHAPES, ITEM_SHAPES, JUNK, JUNK_WEIGHTS, SATURDAY, WEEKEND_NOTES } from '../content/weekend.ts';
+import { RELICS } from '../content/relics.ts';
+import { DIVE, DUMP_HABITS, DUMP_LUCKY_HABITS, FRAGILE, GLASS_SHAPES, ITEM_SHAPES, JUNK, JUNK_WEIGHTS, SATURDAY, WEEKEND_NOTES } from '../content/weekend.ts';
 import type { Cells } from '../content/weekend.ts';
 import type { PRNG } from './prng.ts';
-import { rollGoods, spaceUsed } from './stock.ts';
+import { grantRelic, relicSum, rollRelics } from './relics.ts';
+import { rollGoods, space, spaceUsed } from './stock.ts';
 import { TICKS_PER_DAY } from './types.ts';
 import type { Dive, GameState, Piece, Rescued, Tone } from './types.ts';
 import { advance, gainStat, news, own, weighted } from './world.ts';
@@ -124,10 +126,11 @@ function buildPile(state: GameState): { pile: Piece[]; raccoon: Dive['raccoon'] 
 
   // Deep things go in first, so they end up underneath.
   const queue: { order: number; add: () => void }[] = [];
-  if (rng.bool(DIVE.relicChance)) queue.push({ order: -10, add: () => { drop(rng, pile, [[0, 0]], (c, z) => base('relic', c, z)); } });
+  const lucky = relicSum(state, 'dumpLuck') > 0;
+  if (rng.bool(lucky ? DIVE.luckyRelicChance : DIVE.relicChance)) queue.push({ order: -10, add: () => { drop(rng, pile, [[0, 0]], (c, z) => base('relic', c, z)); } });
   const pool = rng.shuffle(Object.values(ITEMS).filter((i) => i.size !== 'L'));
   for (const item of pool.slice(0, rng.int(DIVE.items[0], DIVE.items[1]))) {
-    const goods = rollGoods(rng, item.id, DUMP_HABITS);
+    const goods = rollGoods(rng, item.id, lucky ? DUMP_LUCKY_HABITS : DUMP_HABITS);
     const shape = rotated(shapeOf(item.id), rng.int(0, 3));
     queue.push({
       order: rng.next(),
@@ -239,7 +242,7 @@ export function pullInfo(state: GameState, pieceId: number): PullInfo | null {
   else if (p.kind === 'glass' && on.length > 0) why = 'something is lying on it';
   else if (dive.stamina < cost) why = dive.stamina <= 0 ? 'your arms are done' : 'too much on top for what you have left';
   const warns: string[] = [];
-  if (raccoonOn(dive, p)) warns.push('The raccoon is sitting on it.');
+  if (raccoonOn(dive, p) && relicSum(state, 'dumpLuck') === 0) warns.push('The raccoon is sitting on it.');
   if (p.fragile && on.length > 0 && known(state, p)) warns.push('Fragile. It will break if you drag it out from under that.');
   if (eye >= DIVE.eyeWarn && onGlass(dive, p)) warns.push('Something glints underneath it.');
   if (eye >= DIVE.eyeWarn && p.nest && dive.raccoon?.state === 'hidden') warns.push('The bag is moving.');
@@ -264,7 +267,7 @@ export function pull(state: GameState, pieceId: number): boolean {
   const p = dive?.pile.find((q) => q.id === pieceId);
   if (!dive || !p || !info || !info.enabled) return false;
 
-  if (raccoonOn(dive, p)) {
+  if (raccoonOn(dive, p) && relicSum(state, 'dumpLuck') === 0) {
     dive.stamina = Math.max(0, dive.stamina - DIVE.bite);
     dive.heat += DIVE.biteNoise;
     tellDive(dive, WEEKEND_NOTES.bite, 'bad');
@@ -333,9 +336,14 @@ function toPacking(state: GameState): void {
 
 // --- Packing the trunk ---------------------------------------------------------------------------
 
+/** How wide the trunk grid is: one column per unit of trunk space. */
+export function trunkCols(state: GameState): number {
+  return space(state, 'trunk');
+}
+
 /** Columns of the trunk grid already taken by what was in the car when you arrived. */
 export function trunkBlocked(state: GameState): number {
-  return Math.min(DIVE.trunkCols, spaceUsed(state, 'trunk'));
+  return Math.min(trunkCols(state), spaceUsed(state, 'trunk'));
 }
 
 /** The trunk squares a rescued thing covers where it has been put, or would at `at`. */
@@ -350,7 +358,7 @@ export function fitsAt(state: GameState, id: number, x: number, y: number, rot: 
   if (!dive || !r || dive.phase !== 'pack') return false;
   const cells = packedCells(r, [x, y], rot);
   const taken = new Set(dive.haul.filter((h) => h !== r).flatMap((h) => packedCells(h).map((c) => `${c[0]},${c[1]}`)));
-  return cells.every(([cx, cy]) => cx >= trunkBlocked(state) && cy >= 0 && cx < DIVE.trunkCols && cy < DIVE.trunkRows && !taken.has(`${cx},${cy}`));
+  return cells.every(([cx, cy]) => cx >= trunkBlocked(state) && cy >= 0 && cx < trunkCols(state) && cy < DIVE.trunkRows && !taken.has(`${cx},${cy}`));
 }
 
 /** Put a rescued thing in the trunk with its top-left corner at a square. */
@@ -376,7 +384,11 @@ export function finishPacking(state: GameState): boolean {
   const kept = dive.haul.filter((h) => h.at);
   for (const h of kept) own(state, h.goods, 0, 'trunk');
   const left = dive.haul.length - kept.length;
-  if (dive.trinket) { state.trinkets += 1; news(state, WEEKEND_NOTES.trinket, 'rare'); }
+  if (dive.trinket) {
+    const found = rollRelics(state, 1)[0];
+    if (found && grantRelic(state, found)) news(state, `${WEEKEND_NOTES.trinket.replace('{relic}', RELICS[found].name)} ${RELICS[found].text}`, 'rare');
+    else news(state, WEEKEND_NOTES.trinketNone);
+  }
   if (kept.length === 0) { if (!dive.caught) news(state, WEEKEND_NOTES.nothing); }
   else {
     const names = kept.map((h) => ITEMS[h.goods.itemId].name).join(', ');

@@ -41,16 +41,20 @@ export const DIVE = {
   raccoonChance: 0.6,
   /** Chance the bottom layer hides a relic. */
   relicChance: 1 / 6,
+  /** The same chance with luck on your side. */
+  luckyRelicChance: 0.5,
   /** Eye level that warns you about glass and raccoons, and the level that names buried things. */
   eyeWarn: 1,
   eyeKnow: 2,
-  /** The trunk as a packing grid. One column is one unit of trunk space. */
-  trunkCols: 4,
+  /** The trunk as a packing grid: one column per unit of trunk space, this many rows. */
   trunkRows: 3,
 };
 
 /** Thrown-out things: filthy, mostly rough, never dressed up as better than they are. */
 export const DUMP_HABITS: Habits = { over: 0, under: 0, fake: 0.25, dirty: 1, cond: [5, 4, 2, 0.3] };
+
+/** What the bins hold when luck is on your side. */
+export const DUMP_LUCKY_HABITS: Habits = { over: 0, under: 0, fake: 0.1, dirty: 1, cond: [2, 4, 4, 1] };
 
 /** Kinds of thing that do not survive being dragged out from under weight. */
 export const FRAGILE: Category[] = ['tech', 'decor', 'collectible'];
@@ -101,5 +105,6 @@ export const WEEKEND_NOTES = {
   caught: 'Torchlight. "HEY!" You run with what you can carry.',
   spent: 'Your arms are done. Time to go.',
   nothing: 'You drive off with nothing but the smell.',
-  trinket: 'You found something strange in the bins. It is in your pocket.',
+  trinket: 'From the bottom of the bins: the {relic}.',
+  trinketNone: 'The odd thing from the bins turns out to be a doorknob.',
 } as const;

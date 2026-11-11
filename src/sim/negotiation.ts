@@ -319,6 +319,7 @@ export function step(thread: Thread, opt: TacticOption, rng: PRNG, ctx: HaggleCo
   let concede = r.concede * (repeat ? 0.5 : 1) * (combo?.concedeMul ?? 1) * (1 + 0.15 * p.mood) * rng.range(0.85, 1.15);
   if (soft) concede += SOFT.concedeAdd;
   if (hot) concede *= HOT.concedeMul;
+  concede *= ctx.concede;
   const before = p.price;
   p.price = roundPrice(p.price + (limit - p.price) * clamp(concede, 0, 1));
   const moved = p.price !== before;

@@ -6,7 +6,7 @@ import { HOME } from '../src/content/town.ts';
 import { DIVE, SATURDAY, SUNDAY } from '../src/content/weekend.ts';
 import {
   above, diveBlock, finishPacking, fitsAt, leaveDive, load, packedCells, place, pull, pullInfo, shapeOf, shoo, startDive, topAt,
-  trunkBlocked, unplace,
+  trunkBlocked, trunkCols, unplace,
 } from '../src/sim/dive.ts';
 import { flipOptions, newGame, nextDay } from '../src/sim/game.ts';
 import { drive } from '../src/sim/meetup.ts';
@@ -188,7 +188,7 @@ describe('pulling', () => {
     pull(state, relic.id);
     leaveDive(state);
     expect(state.dive).toBeNull();
-    expect(state.trinkets).toBe(1);
+    expect(state.relics.length).toBe(1);
   });
 });
 
@@ -217,7 +217,7 @@ describe('packing the trunk', () => {
     const state = packing(['drill', 'sockets', 'lamp', 'clock', 'camera', 'coffee']);
     const dive = state.dive!;
     for (const h of dive.haul) {
-      search: for (let rot = 0; rot < 4; rot++) for (let y = 0; y < DIVE.trunkRows; y++) for (let x = 0; x < DIVE.trunkCols; x++) {
+      search: for (let rot = 0; rot < 4; rot++) for (let y = 0; y < DIVE.trunkRows; y++) for (let x = 0; x < trunkCols(state); x++) {
         if (place(state, h.id, x, y, rot)) break search;
       }
     }
@@ -267,7 +267,7 @@ describe('a whole dive', () => {
       if (state.dive) {
         expect(state.dive.stamina).toBeGreaterThanOrEqual(0);
         for (const h of state.dive.haul) {
-          search: for (let rot = 0; rot < 4; rot++) for (let y = 0; y < DIVE.trunkRows; y++) for (let x = 0; x < DIVE.trunkCols; x++) {
+          search: for (let rot = 0; rot < 4; rot++) for (let y = 0; y < DIVE.trunkRows; y++) for (let x = 0; x < trunkCols(state); x++) {
             if (place(state, h.id, x, y, rot)) break search;
           }
         }

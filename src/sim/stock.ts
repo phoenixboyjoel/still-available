@@ -5,6 +5,7 @@ import {
 import { ITEMS } from '../content/items.ts';
 import { MEET } from '../content/town.ts';
 import type { PRNG } from './prng.ts';
+import { relicSum } from './relics.ts';
 import { CONDITIONS } from './types.ts';
 import type { DefectDef, GameState, Habits, ItemState, OwnedItem } from './types.ts';
 
@@ -58,8 +59,9 @@ export interface Sight { cond: boolean; defects: boolean; fake: boolean }
 /** What you can tell. In hand you know everything; from photos it takes Eye and knowing the scene. */
 export function sight(state: GameState, g: ItemState, owned: boolean): Sight {
   if (owned) return { cond: true, defects: true, fake: true };
+  const loupe = relicSum(state, 'seeDefects') > 0;
   const insight = state.stats.eye.level + state.scenes[ITEMS[g.itemId].scene].level;
-  return { cond: insight >= INSIGHT.condition, defects: insight >= INSIGHT.defects, fake: insight >= INSIGHT.fake };
+  return { cond: loupe || insight >= INSIGHT.condition, defects: loupe || insight >= INSIGHT.defects, fake: insight >= INSIGHT.fake };
 }
 
 /** The item as you believe it to be. */
@@ -135,13 +137,21 @@ export function spaceUsed(state: GameState, where: OwnedItem['where']): number {
   return state.inventory.filter((o) => o.where === where).reduce((n, o) => n + SIZE_UNITS[ITEMS[o.itemId].size], 0);
 }
 
-export const SPACE = { shelf: SHELF_SPACE, trunk: TRUNK_SPACE };
+/** Units of room in a place. */
+export function space(state: GameState, where: OwnedItem['where']): number {
+  return where === 'shelf' ? SHELF_SPACE : TRUNK_SPACE + relicSum(state, 'trunkAdd');
+}
 
-/** Whether one more of this item fits in a place. Large things never go in the trunk. */
+/** Whether large things go in your trunk. Not without the right car. */
+export function trunkTakesLarge(state: GameState): boolean {
+  return relicSum(state, 'trunkFitsL') > 0;
+}
+
+/** Whether one more of this item fits in a place. */
 export function fitsIn(state: GameState, itemId: string, where: OwnedItem['where']): boolean {
   const size = ITEMS[itemId].size;
-  if (where === 'trunk' && size === 'L') return false;
-  return spaceUsed(state, where) + SIZE_UNITS[size] <= SPACE[where];
+  if (where === 'trunk' && size === 'L' && !trunkTakesLarge(state)) return false;
+  return spaceUsed(state, where) + SIZE_UNITS[size] <= space(state, where);
 }
 
 /** Where a new item would go: shelves first, then the trunk. Null means no room. */
@@ -164,5 +174,5 @@ export function interest(state: GameState, o: OwnedItem): number {
     if (r > c[i - 1][0] && r <= c[i][0]) mult = c[i - 1][1] + ((r - c[i - 1][0]) / (c[i][0] - c[i - 1][0])) * (c[i][1] - c[i - 1][1]);
   }
   const rep = Math.max(INTEREST.repClamp[0], Math.min(INTEREST.repClamp[1], 1 + INTEREST.perRep * state.rep));
-  return (INTEREST.base + INTEREST.perQuality * quality(o)) * mult * rep;
+  return (INTEREST.base + INTEREST.perQuality * (quality(o) + relicSum(state, 'qualityAdd'))) * mult * rep;
 }

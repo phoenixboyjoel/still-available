@@ -387,6 +387,9 @@ export interface Contact {
   tipped: boolean;
 }
 
+/** `relic`: rent is paid and you are choosing. `evicted` and `won` end the run. */
+export type Phase = 'play' | 'relic' | 'evicted' | 'won';
+
 export interface GameState {
   seed: string;
   rng: PRNG;
@@ -412,8 +415,14 @@ export interface GameState {
   dive: Dive | null;
   /** The last day you went through the bins, or -1. */
   divedOn: number;
-  /** Relics dug out of the bins and not yet claimed. */
-  trinkets: number;
+  /** Ids of the relics you hold, oldest first. */
+  relics: string[];
+  /** Relics on the table on payday, while you choose. */
+  offer: string[] | null;
+  phase: Phase;
+  weeksPaid: number;
+  /** Every finished day's ledger, added up. `startCash` is what the run began with. */
+  totals: Ledger;
   nextId: number;
 }
 
@@ -449,4 +458,6 @@ export interface HaggleContext {
   issue: string | null;
   /** False when a purchase would not fit on your shelves or in the trunk. */
   room: boolean;
+  /** Multiplier on the ground they give, from relics. */
+  concede: number;
 }

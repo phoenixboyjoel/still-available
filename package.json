@@ -10,7 +10,8 @@
     "preview": "vite preview --port 4191 --strictPort",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "validate": "tsx tools/validate.ts"
+    "validate": "tsx tools/validate.ts",
+    "sim": "tsx tools/sim-bot.ts"
   },
   "dependencies": {
     "three": "^0.171.0"

@@ -3,12 +3,17 @@
  * batch of content cannot ship with a hole in it. Run with `npm run validate`.
  */
 import { ITEM_ART } from '../src/art/items.ts';
+import { RELIC_ART } from '../src/art/relics.ts';
 import { ARCHETYPES, BUYER_WEIGHTS, SELLER_WEIGHTS, reactionFor } from '../src/content/archetypes.ts';
 import { DEFECTS, INTEREST, SHELF_SPACE, SIZE_UNITS, TRUNK_SPACE } from '../src/content/flipping.ts';
 import { ITEMS, STARTER_STOCK } from '../src/content/items.ts';
+import { LANDLORD_NOTES, LANDLORD_TEXTS } from '../src/content/lines/landlord.ts';
 import { MEET_LINES, MEET_NOTES, STAY_OFFERS } from '../src/content/lines/meetup.ts';
 import { PLAYER_LINES, TACTIC_LABELS } from '../src/content/lines/player.ts';
+import { RARITY_WEIGHTS, RELICS, RELIC_RARITIES, RELIC_VALUES } from '../src/content/relics.ts';
+import { RELIC_OFFER, RELIC_SLOTS, RENT, START_CASH } from '../src/content/run.ts';
 import { HOME, ROADS, SLOT_TICKS, ZONES } from '../src/content/town.ts';
+import { wrap } from '../src/ui/ui.ts';
 import { DIVE, FRAGILE, ITEM_SHAPES, JUNK, JUNK_WEIGHTS, SUNDAY_RULES, WEEKEND_NOTES } from '../src/content/weekend.ts';
 import type { Cells } from '../src/content/weekend.ts';
 import { rotated } from '../src/sim/dive.ts';
@@ -23,7 +28,7 @@ const err = (m: string): void => { errors.push(m); };
 const MAX_ANSWER = 36;
 /** Longest tactic name that still fits a reply button with a 3-digit price after it. */
 const MAX_LABEL = 9;
-const SLOTS = /\{(?!item\}|price\}|offer\}|kin\}|issue\})/;
+const SLOTS = /\{(?!item\}|price\}|offer\}|kin\}|issue\}|rent\}|short\}|relic\})/;
 
 const checkText = (where: string, text: string): void => {
   if (text.trim().length === 0) err(`${where}: empty line`);
@@ -193,7 +198,6 @@ if (SLOT_TICKS.some((t, i) => t <= (SLOT_TICKS[i - 1] ?? 0) || t >= 56)) err('sl
 
 // Step 5: the weekend.
 if (!ZONES.some((z) => z.id === DIVE.zone) || DIVE.zone === HOME) err('the bins must be in a zone that is not home');
-if (DIVE.trunkCols !== TRUNK_SPACE) err('the trunk grid must have one column per unit of trunk space');
 const fitsGrid = (cells: Cells, cols: number, rows: number): boolean =>
   [0, 1, 2, 3].some((r) => rotated(cells, r).every(([x, y]) => x < cols && y < rows));
 for (const [size, shapes] of Object.entries(ITEM_SHAPES) as ['S' | 'M', Cells[]][]) {
@@ -202,7 +206,7 @@ for (const [size, shapes] of Object.entries(ITEM_SHAPES) as ['S' | 'M', Cells[]]
     // This is what keeps a packed trunk inside its four units.
     if (cells.length !== DIVE.trunkRows * SIZE_UNITS[size]) err(`${at}: must cover ${DIVE.trunkRows * SIZE_UNITS[size]} squares`);
     if (new Set(cells.map((c) => c.join())).size !== cells.length) err(`${at}: repeats a square`);
-    if (!fitsGrid(cells, DIVE.trunkCols, DIVE.trunkRows)) err(`${at}: does not fit in the trunk any way up`);
+    if (!fitsGrid(cells, TRUNK_SPACE, DIVE.trunkRows)) err(`${at}: does not fit in the trunk any way up`);
   });
 }
 for (const [id, j] of Object.entries(JUNK)) {
@@ -223,6 +227,41 @@ for (const k of ['raccoonChance', 'relicChance'] as const) if (DIVE[k] < 0 || DI
 if (Object.values(ITEMS).filter((i) => i.size !== 'L').length < DIVE.items[1]) err('not enough small and medium items to fill the bins');
 if (SUNDAY_RULES.workMul <= 0 || SUNDAY_RULES.workMul > 1 || SUNDAY_RULES.feedMul <= 0 || SUNDAY_RULES.feedMul > 1) err('Sunday rules must be shares');
 Object.entries(WEEKEND_NOTES).forEach(([k, l]) => checkText(`weekend note ${k}`, l));
+
+// Step 6: rent, relics and the landlord.
+if (START_CASH <= 0 || RENT.length === 0 || RENT.some((r, i) => r <= (RENT[i - 1] ?? START_CASH))) err('rent must start above your cash and rise every week');
+const relicIds = Object.keys(RELICS);
+if (relicIds.length < 10) err(`only ${relicIds.length} relics; the first build needs ten`);
+if (relicIds.length < RELIC_OFFER) err('fewer relics than one payday offers');
+if (RELIC_SLOTS !== 9) err('the desk draws nine relic slots');
+for (const rarity of RELIC_RARITIES) {
+  if (!(RARITY_WEIGHTS[rarity] > 0)) err(`relic rarity ${rarity} is never offered`);
+  if (!relicIds.some((id) => RELICS[id].rarity === rarity)) err(`no ${rarity} relic`);
+}
+for (const [id, r] of Object.entries(RELICS)) {
+  const at = `relic ${id}`;
+  if (r.id !== id) err(`${at}: id field says "${r.id}"`);
+  checkText(at, r.name);
+  checkText(at, r.text);
+  if (!RELIC_RARITIES.includes(r.rarity)) err(`${at}: unknown rarity ${r.rarity}`);
+  if (!RELIC_ART[r.art]) err(`${at}: no art "${r.art}"`);
+  if (Object.keys(RELIC_VALUES[id] ?? {}).length === 0) err(`${at}: does nothing`);
+  // The payday card: a name on two lines of 12, the text on five.
+  if (wrap(r.name, 12).length > 2 || wrap(r.name, 12).some((l) => l.length > 12)) err(`${at}: name does not fit the card`);
+  if (wrap(r.text, 12).length > 5 || wrap(r.text, 12).some((l) => l.length > 12)) err(`${at}: text does not fit the card ("${r.text}")`);
+}
+for (const id of Object.keys(RELIC_VALUES)) if (!RELICS[id]) err(`relic values for unknown relic ${id}`);
+for (const id of Object.keys(RELIC_ART)) if (!relicIds.some((r) => RELICS[r].art === id)) warns.push(`relic art ${id} is not used`);
+if (LANDLORD_TEXTS.length !== 7) err('the landlord needs one text for each day of the week');
+LANDLORD_TEXTS.forEach((t, i) => {
+  for (const k of ['short', 'ok'] as const) {
+    checkText(`landlord day ${i} ${k}`, t[k]);
+    // The notice panel shows nine lines of 17, and the text is prefixed with who sent it.
+    if (wrap(`LANDLORD: ${t[k].replaceAll('{rent}', '$8000').replaceAll('{short}', '$8000')}`, 17).length > 9) err(`landlord day ${i} ${k}: too long for the notice panel`);
+  }
+  if (t.ok.includes('{short}')) err(`landlord day ${i}: the "ok" text talks about being short`);
+});
+Object.entries(LANDLORD_NOTES).forEach(([k, l]) => checkText(`landlord note ${k}`, l));
 
 for (const w of warns) console.log(`WARN  ${w}`);
 for (const e of errors) console.log(`ERROR ${e}`);

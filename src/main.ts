@@ -1,15 +1,21 @@
 import { Atlas } from './art/atlas.ts';
 import { ITEM_ART } from './art/items.ts';
+import { RELIC_ART } from './art/relics.ts';
 import { Batch } from './render/batch.ts';
 import { PixelRenderer } from './render/pixel-renderer.ts';
 import type { Quality } from './render/pixel-renderer.ts';
 import { DeskScreen } from './screens/desk.ts';
+import { TitleScreen } from './screens/title.ts';
 import { finishPacking, leaveDive, place, pull, pullInfo, shoo, startDive } from './sim/dive.ts';
 import { act, flip, flipOptions, newGame, nextDay, optionsFor, setPrice, spawn } from './sim/game.ts';
 import { agenda, drive, meetAct, meetOptions, schedule, slotOptions, startMeeting } from './sim/meetup.ts';
 import { makeRandomSeedString } from './sim/prng.ts';
+import { grantRelic } from './sim/relics.ts';
+import { restore, serialise } from './sim/save.ts';
 import { worth } from './sim/stock.ts';
-import type { FlipAction } from './sim/types.ts';
+import type { FlipAction, GameState } from './sim/types.ts';
+import { endDay, takeRelic } from './sim/week.ts';
+import { clearRun, loadRun, quarantineRun, storeRun } from './storage.ts';
 import { Ui } from './ui/ui.ts';
 import type { Input } from './ui/ui.ts';
 
@@ -17,7 +23,7 @@ const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 
 const atlas = new Atlas();
-for (const [name, draw] of Object.entries(ITEM_ART)) atlas.add(name, draw());
+for (const [name, draw] of Object.entries({ ...ITEM_ART, ...RELIC_ART })) atlas.add(name, draw());
 
 const batch = new Batch(atlas);
 const renderer = new PixelRenderer(canvas, batch);
@@ -25,10 +31,45 @@ const q = params.get('q');
 // Low-core machines start on medium; ?q= overrides, F2 cycles.
 renderer.quality = q === 'low' || q === 'medium' || q === 'high' ? q : (navigator.hardwareConcurrency ?? 8) <= 4 ? 'medium' : 'high';
 
-const state = newGame(params.get('seed') ?? makeRandomSeedString());
 const input: Input = { mx: -1, my: -1, clicked: false, keys: [] };
 const ui = new Ui(batch, input);
-const desk = new DeskScreen(state, ui, batch, renderer);
+
+/** A run started from `?seed=` is a test run: it skips the title and never touches the saved one. */
+const fixedSeed = params.get('seed');
+let state: GameState | null = null;
+let desk: DeskScreen | null = null;
+
+function savedRun(): GameState | null {
+  const text = loadRun();
+  if (text === null) return null;
+  const run = restore(text);
+  if (!run) quarantineRun();
+  return run;
+}
+
+const title = new TitleScreen(ui, batch, makeRandomSeedString(), fixedSeed === null ? savedRun() : null, {
+  resume: () => { if (title.saved) play(title.saved, false); },
+  start: (seed) => play(newGame(seed), true),
+  reroll: makeRandomSeedString,
+});
+
+function play(run: GameState, fresh: boolean): void {
+  const keep = fixedSeed === null;
+  state = run;
+  desk = new DeskScreen(run, ui, batch, renderer, {
+    morning: () => { if (keep) storeRun(serialise(run)); },
+    // A finished run cannot be resumed, even if the tab is closed on the result screen.
+    ended: () => { if (keep) clearRun(); },
+    over: () => {
+      state = null;
+      desk = null;
+      title.saved = null;
+      title.seed = makeRandomSeedString();
+    },
+  });
+  if (fresh && keep) storeRun(serialise(run));
+}
+if (fixedSeed !== null) play(newGame(fixedSeed), true);
 
 canvas.addEventListener('mousemove', (e) => {
   const p = renderer.toScreen(e.clientX, e.clientY);
@@ -48,7 +89,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   input.keys.push(e.key);
-  if (e.key === ' ') e.preventDefault();
+  if (e.key === ' ' || e.key === 'Backspace') e.preventDefault();
 });
 
 let last = performance.now();
@@ -56,7 +97,8 @@ let frames = 0;
 let fps = 0;
 let fpsClock = 0;
 function runFrame(dt: number, now: number): void {
-  desk.update(dt);
+  if (desk) desk.update(dt);
+  else title.update(dt);
   renderer.render(now / 1000, dt);
   input.clicked = false;
   input.keys.length = 0;
@@ -71,10 +113,18 @@ function frame(now: number): void {
 }
 requestAnimationFrame(frame);
 
+/** The run in progress, for the debug hook. Throws on the title screen, where there is none. */
+function run(): GameState {
+  if (!state) throw new Error('no run in progress: start one from the title screen or use ?seed=NAME');
+  return state;
+}
+
 // Debug hook for bots and the console. Not a public API.
 Object.assign(window, {
   game: {
-    state, desk, renderer, input,
+    get state() { return state; },
+    get desk() { return desk; },
+    renderer, input, title,
     get fps() { return fps; },
     /** Click at 480x270 screen coordinates on the next frame. */
     click(x: number, y: number) { input.mx = x; input.my = y; input.clicked = true; },
@@ -82,31 +132,35 @@ Object.assign(window, {
     /** Run the game forward by hand. Bots use this: a hidden tab pauses requestAnimationFrame. */
     advance(seconds: number) { for (let i = 0; i < Math.ceil(seconds * 60); i++) runFrame(1 / 60, performance.now()); },
     /** Put a given archetype in front of you: game.spawn('gearEvangelist', 'speakers'). */
-    spawn: (archetype: string, item: string) => spawn(state, archetype, item),
-    options: (threadId: number) => optionsFor(state, state.threads.find((t) => t.id === threadId)!),
-    act: (threadId: number, key: string) => act(state, threadId, key),
+    spawn: (archetype: string, item: string) => spawn(run(), archetype, item),
+    options: (threadId: number) => optionsFor(run(), run().threads.find((t) => t.id === threadId)!),
+    act: (threadId: number, key: string) => act(run(), threadId, key),
     /** Your stock: game.price(uid, 80), game.flip(uid, 'clean'), game.work(uid) lists what is possible. */
-    price: (uid: number, price: number | null) => setPrice(state, uid, price),
-    flip: (uid: number, action: FlipAction) => flip(state, uid, action),
-    work: (uid: number) => flipOptions(state, state.inventory.find((o) => o.uid === uid)!),
+    price: (uid: number, price: number | null) => setPrice(run(), uid, price),
+    flip: (uid: number, action: FlipAction) => flip(run(), uid, action),
+    work: (uid: number) => flipOptions(run(), run().inventory.find((o) => o.uid === uid)!),
     worth,
     /** Town: game.slots(threadId), game.schedule(threadId, 'asap'), game.drive('river'), game.meet(meetupId), game.meetAct('pay'). */
-    slots: (threadId: number) => slotOptions(state, state.threads.find((t) => t.id === threadId)!),
-    schedule: (threadId: number, key: string) => schedule(state, threadId, key),
-    agenda: () => agenda(state),
-    drive: (zone: string) => drive(state, zone),
-    meet: (meetupId: number) => startMeeting(state, meetupId),
-    meetOptions: () => meetOptions(state),
-    meetAct: (key: string) => meetAct(state, key),
+    slots: (threadId: number) => slotOptions(run(), run().threads.find((t) => t.id === threadId)!),
+    schedule: (threadId: number, key: string) => schedule(run(), threadId, key),
+    agenda: () => agenda(run()),
+    drive: (zone: string) => drive(run(), zone),
+    meet: (meetupId: number) => startMeeting(run(), meetupId),
+    meetOptions: () => meetOptions(run()),
+    meetAct: (key: string) => meetAct(run(), key),
     /** Saturday: game.dive(), game.pile(), game.pull(id), game.shoo(), game.leave(), game.place(id, x, y, rot), game.pack(). */
-    dive: () => startDive(state),
-    pile: () => (state.dive?.pile ?? []).map((p) => ({ id: p.id, kind: p.kind, what: p.goods?.itemId ?? p.junk, z: p.z, cells: p.cells, ...pullInfo(state, p.id) })),
-    pull: (id: number) => pull(state, id),
-    shoo: () => shoo(state),
-    leave: () => leaveDive(state),
-    place: (id: number, x: number, y: number, rot = 0) => place(state, id, x, y, rot),
-    pack: () => finishPacking(state),
-    /** Skip to tomorrow morning, for getting to the weekend. */
-    sleep: () => nextDay(state),
+    dive: () => startDive(run()),
+    pile: () => (run().dive?.pile ?? []).map((p) => ({ id: p.id, kind: p.kind, what: p.goods?.itemId ?? p.junk, z: p.z, cells: p.cells, ...pullInfo(run(), p.id) })),
+    pull: (id: number) => pull(run(), id),
+    shoo: () => shoo(run()),
+    leave: () => leaveDive(run()),
+    place: (id: number, x: number, y: number, rot = 0) => place(run(), id, x, y, rot),
+    pack: () => finishPacking(run()),
+    /** Skip to tomorrow morning with no rent taken, for getting to the weekend. */
+    sleep: () => nextDay(run()),
+    /** The week: game.endDay() goes to bed properly (rent on Sunday), game.take(id) picks a relic, game.relic(id) just hands you one. */
+    endDay: () => endDay(run()),
+    take: (id: string) => takeRelic(run(), id),
+    relic: (id: string) => grantRelic(run(), id),
   },
 });

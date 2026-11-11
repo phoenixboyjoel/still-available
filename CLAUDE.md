@@ -2,14 +2,18 @@
 
 Engine: Vite + TypeScript + three.js (no other runtime libraries) - Repo: `C:\PFS\projects\still-available` - Vault note: TODO(joel): no project code or vault note assigned yet
 
-Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build state: step 5 of 7 done
-(Saturday's dumpster dive and trunk packing, Sunday's half-time work; rent, relics and saving are step 6).
+Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build state: step 6 of 7 done
+(rent on Sunday night, eviction, ten relics, a title screen, save and resume, the balance bot; sound is step 7).
 
 ## Run
 
 - `npm run dev` — http://localhost:5191 (strict port). `?seed=NAME` fixes the run, `?q=low|medium|high`
   picks the render preset, F2 cycles it.
 - `npm run test` — sim tests. `npm run validate` — content gate. `npm run typecheck`. `npm run build`.
+- `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (56% on 2026-11-10).
+  Rerun it after changing any number in `src/content`; `npm run sim -- 200` is quicker.
+- With no `?seed=` the game opens on the title screen and saves each morning to localStorage. A `?seed=`
+  run skips the title and never reads or writes the save, so test runs cannot clobber a real one.
 
 ## After every change
 
@@ -19,7 +23,8 @@ coordinates, `game.fps`, `game.desk.view`, `game.spawn(archetype, item)`, `game.
 `game.flip(uid, 'clean')`, `game.work(uid)`, `game.worth(item)`, `game.slots(threadId)`,
 `game.schedule(threadId, 'asap')`, `game.drive(zone)`, `game.meet(meetupId)`, `game.meetOptions()`, `game.meetAct(key)`,
 `game.sleep()` (skip to tomorrow), `game.dive()`, `game.pile()`, `game.pull(id)`, `game.shoo()`, `game.leave()`,
-`game.place(id, x, y, rot)`, `game.pack()`.
+`game.place(id, x, y, rot)`, `game.pack()`, `game.endDay()` (bed, with rent on Sunday), `game.take(relicId)`,
+`game.relic(relicId)` (just hand me one). `game.state` and `game.desk` are null on the title screen; `game.title` is always there.
 Drive it with `game.click(x, y); game.advance(seconds)`: a hidden preview tab pauses
 requestAnimationFrame, so clicks do not land until you advance, and screenshots lag a frame (wait 1s). Wait a second after an edit before driving the page: Vite
 reloads it and wipes the run.
@@ -42,6 +47,12 @@ reloads it and wipes the run.
   junk and lines are in `src/content/weekend.ts`. An item's footprint covers three squares per unit of
   its size, which is what keeps a packed trunk inside `TRUNK_SPACE`; the validator checks it. A relic dug
   out of the bins only bumps `state.trinkets` until step 6 gives relics something to do.
+- A relic is only numbers: `RELIC_VALUES` in `src/content/relics.ts` answers hooks, and the sim asks through
+  `relicSum` / `relicMul` (`src/sim/relics.ts`) at the place the thing is decided. A new effect is a new hook
+  name plus one call site; never an `if (has relic X)` in a screen. Rent, eviction and the payday pick are in
+  `src/sim/week.ts`; `endDay()` is what the player does at night, `nextDay()` is plumbing that takes no rent.
+- Saves are `src/sim/save.ts` (pure) and `src/storage.ts` (localStorage). Anything added to `GameState` must
+  survive `JSON.stringify`; bump `SAVE_VERSION` when the shape changes so old saves are refused, not misread.
 - Adding a character or item: add the file, register it in `archetypes.ts` / `items.ts` (and its
   art in `src/art/items.ts`), then `npm run validate`. Item names are 12 characters at most, answer
   texts 36, and only printable ASCII: the bitmap font has nothing else.

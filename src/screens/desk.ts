@@ -3,15 +3,19 @@ import { C } from '../art/palette.ts';
 import { ARCHETYPES } from '../content/archetypes.ts';
 import { CONDITION_LABEL, STAT_HINTS, STAT_LABELS } from '../content/flipping.ts';
 import { ITEMS } from '../content/items.ts';
+import { LANDLORD_NAME, LANDLORD_NOTES } from '../content/lines/landlord.ts';
+import { RARITY_NAMES, RELICS } from '../content/relics.ts';
+import { RELIC_SLOTS, RENT } from '../content/run.ts';
 import { HOME, ROADS, ZONES } from '../content/town.ts';
 import { DIVE, SATURDAY } from '../content/weekend.ts';
 import { AMBIENT, Batch, FLAT, RELIEF } from '../render/batch.ts';
 import type { PixelRenderer } from '../render/pixel-renderer.ts';
 import { diveBlock, startDive } from '../sim/dive.ts';
-import { act, canMove, clockText, dayOver, flip, flipOptions, moveItem, nextDay, openThread, optionsFor, setPrice, wait } from '../sim/game.ts';
+import { act, canMove, clockText, dayOver, flip, flipOptions, moveItem, openThread, optionsFor, setPrice, wait } from '../sim/game.ts';
 import { agenda, drive, driveBlock, meetAct, meetBlock, meetOptions, meetupFor, reachable, schedule, slotOptions, startMeeting, travelTicks, zoneName } from '../sim/meetup.ts';
-import { SPACE, describe, guess, interest, quality, sight, spaceUsed } from '../sim/stock.ts';
+import { describe, guess, interest, quality, sight, space, spaceUsed } from '../sim/stock.ts';
 import { DAY_NAMES, STAT_IDS, TICKS_PER_DAY } from '../sim/types.ts';
+import { endDay, rentDueTonight, takeRelic } from '../sim/week.ts';
 import type { GameState, ItemState, Meetup, Outcome, OwnedItem, Person, TacticOption, Thread, Tone } from '../sim/types.ts';
 import { Ui, wrap } from '../ui/ui.ts';
 import { DiveView } from './dive.ts';
@@ -50,7 +54,11 @@ export class DeskScreen {
   private time = 0;
   private diveView: DiveView;
 
-  constructor(private state: GameState, private ui: Ui, private batch: Batch, private renderer: PixelRenderer) {
+  constructor(
+    private state: GameState, private ui: Ui, private batch: Batch, private renderer: PixelRenderer,
+    /** `morning`: a new day has started, a good moment to save. `ended`: the run just finished. `over`: the player has read the result. */
+    private hooks: { morning: () => void; ended: () => void; over: () => void },
+  ) {
     this.diveView = new DiveView(ui, batch);
   }
 
@@ -172,7 +180,7 @@ export class DeskScreen {
 
     ui.lcd(x, 38, w, 26);
     ui.labelCentre(clockText(state.tick), x, w, 44, C.plum1, 2);
-    if (ui.over(x, 38, w, 26) && !dayOver(state)) {
+    if (ui.over(x, 38, w, 26) && !dayOver(state) && state.phase === 'play') {
       ui.hint = 'Click the clock to let an hour go by. Buyers write while you wait.';
       if (ui.input.clicked) wait(state, 4);
     }
@@ -187,12 +195,13 @@ export class DeskScreen {
     ui.label('RENT', x + 4, 92, C.red1);
     ui.labelRight(`$${state.rent}`, x + w - 4, 92, C.red0);
 
-    // Relic slots: empty until step 6.
-    for (let i = 0; i < 4; i++) {
-      const sx = x + (i % 2) * 43, sy = 108 + Math.floor(i / 2) * 43;
-      ui.panel(sx, sy, 41, 41, C.red0, C.red1, C.plum2);
-      ui.panel(sx + 13, sy + 13, 15, 15, C.plum2, C.plum3, C.plum1);
-      if (ui.over(sx, sy, 41, 41)) ui.hint = 'Relic slot. Empty for now.';
+    for (let i = 0; i < RELIC_SLOTS; i++) {
+      const sx = x + (i % 3) * 28, sy = 107 + Math.floor(i / 3) * 29;
+      const relic = RELICS[state.relics[i]];
+      ui.panel(sx, sy, 28, 28, C.red0, C.red1, C.plum2);
+      if (relic) this.batch.sprite(relic.art, sx + 4, sy + 4, RELIEF);
+      else ui.panel(sx + 9, sy + 9, 10, 10, C.plum2, C.plum3, C.plum1);
+      if (ui.over(sx, sy, 28, 28)) ui.hint = relic ? `${relic.name}. ${relic.text}` : 'Relic slot. Empty. Make rent and the landlord hands one over.';
     }
 
     ui.lcd(x, 196, w, 68);
@@ -209,7 +218,7 @@ export class DeskScreen {
       const y = 242 + i * 10;
       const used = spaceUsed(state, where);
       ui.label(where === 'shelf' ? 'SHELF' : 'TRUNK', x + 4, y, C.teal0);
-      ui.labelRight(`${used}/${SPACE[where]}`, x + w - 4, y, used >= SPACE[where] ? C.red1 : C.plum1);
+      ui.labelRight(`${used}/${space(state, where)}`, x + w - 4, y, used >= space(state, where) ? C.red1 : C.plum1);
       if (ui.over(x, y - 1, w, 10)) ui.hint = 'Room for stock. Small 1, medium 2, large 4. Large things do not fit in the trunk.';
     });
   }
@@ -226,6 +235,8 @@ export class DeskScreen {
     b.rect(x + 3, 23, w - 6, 208, C.black);
     b.rect(x + 4, 24, w - 8, 206, C.lcd);
 
+    if (this.state.phase === 'relic') { this.drawRelicPick(); return; }
+    if (this.state.phase !== 'play') { this.drawRunOver(); return; }
     if (this.page === 'meet') { this.drawMeet(); return; }
     if (this.page === 'dive') { this.diveView.draw(this.state, this.time, (g) => this.itemHint(g, true)); return; }
     if (dayOver(this.state) && this.page !== 'profile') { this.drawDayOver(); return; }
@@ -256,19 +267,87 @@ export class DeskScreen {
       ['STOOD THEM UP', String(led.missed), led.missed ? C.red1 : C.plum1],
       ['STOCK', `${state.inventory.length} items, ${state.inventory.filter((o) => o.price !== null).length} listed`, C.plum1],
       ['TOMORROW', tomorrow.length ? `${tomorrow.length} meetup${tomorrow.length > 1 ? 's' : ''}, first ${clockText(tomorrow[0].tick)}` : 'nothing booked', C.plum1],
-      ['RENT', `$${state.rent} due in ${left} day${left === 1 ? '' : 's'}`, state.cash >= state.rent ? C.teal0 : C.red1],
+      ['RENT', left === 0 ? `$${state.rent} due TONIGHT` : `$${state.rent} due in ${left} day${left === 1 ? '' : 's'}`, state.cash >= state.rent ? C.teal0 : C.red1],
     ];
     rows.forEach(([k, v, c], i) => {
       ui.label(k, x, 58 + i * 12, C.teal1);
       ui.labelRight(v, right, 58 + i * 12, c);
     });
-    ui.labelCentre('Open chats go cold overnight.', MID.x, MID.w, 170, C.teal0);
-    ui.labelCentre('Anything agreed is booked for 9:00.', MID.x, MID.w, 180, C.teal0);
-    if (ui.button(MID.x + 87, 194, 80, 18, 'SLEEP')) {
-      nextDay(this.state);
+    const due = rentDueTonight(state);
+    const short = state.rent - state.cash;
+    if (due) {
+      ui.labelCentre('The landlord is at the door.', MID.x, MID.w, 170, C.plum1);
+      ui.labelCentre(short > 0 ? `You are $${short} short.` : `$${state.rent}, and you have it.`, MID.x, MID.w, 180, short > 0 ? C.red1 : C.teal0);
+    } else {
+      ui.labelCentre('Open chats go cold overnight.', MID.x, MID.w, 170, C.teal0);
+      ui.labelCentre('Anything agreed is booked for 9:00.', MID.x, MID.w, 180, C.teal0);
+    }
+    const text = !due ? 'SLEEP' : short > 0 ? 'OPEN THE DOOR' : `PAY $${state.rent}`;
+    const hint = !due ? '' : short > 0 ? 'There is nothing left to sell tonight. This is the end of the run.' : 'Hand it over. He has something for tenants who pay.';
+    if (ui.button(MID.x + 77, 194, 100, 18, text, true, hint)) {
+      endDay(state);
       this.activeThread = null;
       this.go('feed');
+      if (state.phase === 'play') this.hooks.morning();
+      else if (state.phase !== 'relic') this.hooks.ended();
     }
+  }
+
+  /** Payday: the rent is gone and three relics are on the table. */
+  private drawRelicPick(): void {
+    const { ui, batch: b, state } = this;
+    ui.labelCentre('RENT PAID', MID.x, MID.w, 28, C.plum1, 2);
+    ui.labelCentre(`$${state.cash} LEFT.  NEXT SUNDAY: $${state.rent}.`, MID.x, MID.w, 47, C.red1);
+    wrap(`${LANDLORD_NAME}: "${LANDLORD_NOTES.paid}"`, 39).slice(0, 2).forEach((l, i) => ui.labelCentre(l, MID.x, MID.w, 58 + i * 9, C.teal0));
+    (state.offer ?? []).forEach((id, i) => {
+      const r = RELICS[id];
+      const x = MID.x + 6 + i * 81, y = 80, w = 79;
+      const hot = ui.over(x, y, w, 146);
+      ui.panel(x, y, w, 146, hot ? C.cream : C.lcd, C.cream, C.teal2);
+      b.rect(x + 19, y + 5, 41, 41, C.black);
+      b.rect(x + 20, y + 6, 39, 39, C.teal2);
+      b.sprite(r.art, x + 20, y + 6, RELIEF, 2);
+      ui.labelCentre(RARITY_NAMES[r.rarity], x, w, y + 49, r.rarity === 'common' ? C.teal1 : r.rarity === 'uncommon' ? C.blue : r.rarity === 'rare' ? C.red2 : C.orange);
+      wrap(r.name.toUpperCase(), 12).slice(0, 2).forEach((l, j) => ui.labelCentre(l, x, w, y + 60 + j * 9, C.plum1));
+      wrap(r.text, 12).slice(0, 5).forEach((l, j) => ui.label(l, x + 4, y + 81 + j * 9, C.teal0));
+      if (hot) ui.hint = `${r.name}. ${r.text}`;
+      if (ui.button(x + 10, y + 128, w - 20, 14, 'TAKE IT', true, `${r.name}. ${r.text}`)) {
+        takeRelic(state, id);
+        this.activeThread = null;
+        this.go('feed');
+        this.hooks.morning();
+      }
+    });
+  }
+
+  /** The run is over, one way or the other: what it came to. */
+  private drawRunOver(): void {
+    const { ui, state } = this;
+    const won = state.phase === 'won';
+    const x = MID.x + 30, right = MID.x + MID.w - 30;
+    const t = state.totals;
+    ui.labelCentre(won ? 'PAID IN FULL' : 'EVICTED', MID.x, MID.w, 29, won ? C.teal0 : C.red1, 2);
+    const last = [...state.news].reverse().find((n) => n.text.startsWith(LANDLORD_NAME));
+    wrap(last ? `"${last.text.slice(LANDLORD_NAME.length + 2)}"` : '', 39).slice(0, 3).forEach((l, i) => ui.labelCentre(l, MID.x, MID.w, 49 + i * 9, C.plum1));
+    const hours = `${Math.floor(t.driven / 4)}h ${String((t.driven % 4) * 15).padStart(2, '0')}m`;
+    const rows: [string, string, number][] = [
+      ['WEEKS PAID', `${state.weeksPaid} of ${RENT.length}`, C.plum1],
+      ['LASTED', `${state.day + 1} day${state.day === 0 ? '' : 's'}`, C.plum1],
+      won ? ['CASH LEFT', `$${state.cash}`, C.teal0] : ['SHORT BY', `$${state.rent - state.cash}  (had $${state.cash})`, C.red1],
+      ['BOUGHT', `${t.bought} for $${t.spent}`, C.plum1],
+      ['SOLD', `${t.sold} for $${t.earned}`, C.plum1],
+      ['ON THE ROAD', hours, C.plum1],
+      ['NO-SHOWS', String(t.noShows), C.plum1],
+      ['STOOD THEM UP', String(t.missed), C.plum1],
+      ['LEFT ON THE SHELF', `${state.inventory.length} item${state.inventory.length === 1 ? '' : 's'}`, C.plum1],
+      ['RELICS', String(state.relics.length), C.plum1],
+      ['SEED', state.seed, C.navy],
+    ];
+    rows.forEach(([k, v, c], i) => {
+      ui.label(k, x, 80 + i * 11, C.teal1);
+      ui.labelRight(v, right, 80 + i * 11, c);
+    });
+    if (ui.button(MID.x + 67, 207, 120, 18, 'BACK TO THE START', true, 'To the title screen. The seed above replays this exact week.')) this.hooks.over();
   }
 
   private drawMap(): void {
@@ -405,7 +484,7 @@ export class DeskScreen {
     const what = t.person.role === 'seller' ? 'BUYING' : 'SELLING';
     ui.label(`${what} ${ITEMS[t.itemId].name.toUpperCase()}  $${meeting.price}`, x + 2, 208, C.cream);
     ui.labelRight(`CASH $${state.cash}`, x + w - 2, 208, C.cream);
-    ui.label(`TRUNK ${spaceUsed(state, 'trunk')}/${SPACE.trunk}`, x + 2, 218, C.lcd);
+    ui.label(`TRUNK ${spaceUsed(state, 'trunk')}/${space(state, 'trunk')}`, x + 2, 218, C.lcd);
   }
 
   private drawFeed(): void {

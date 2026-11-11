@@ -4,6 +4,7 @@ import { ITEMS, SCENE_LABELS } from '../content/items.ts';
 import { MEET_NOTES } from '../content/lines/meetup.ts';
 import { HOME, MEET, ZONES } from '../content/town.ts';
 import { REAL_ONE_HIGH, nudgeLine, openingLine, roundPrice } from './negotiation.ts';
+import { relicSum } from './relics.ts';
 import type { Said } from './negotiation.ts';
 import type { PRNG } from './prng.ts';
 import { fitsIn, interest, plainGoods, reveal, roomFor, worth } from './stock.ts';
@@ -264,7 +265,8 @@ export function settle(state: GameState, thread: Thread): void {
     remember(state, p, 'blocked');
     if (thread.lastTactic !== null || thread.log.length > 0) {
       const falseReport = thread.log[thread.log.length - 1]?.text.startsWith('False report');
-      if (!falseReport) { state.rep -= 1; note(state, thread, 'Blocks hurt your seller rating. Rep -1.', 'bad'); }
+      if (!falseReport && relicSum(state, 'blockRepFree') > 0) note(state, thread, 'Blocked. They cannot rate a number that no longer exists.', 'plain');
+      else if (!falseReport) { state.rep -= 1; note(state, thread, 'Blocks hurt your seller rating. Rep -1.', 'bad'); }
     }
   }
 

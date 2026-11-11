@@ -3,6 +3,7 @@ import { ITEMS } from '../content/items.ts';
 import { MEET_LINES, MEET_NOTES, STAY_OFFERS } from '../content/lines/meetup.ts';
 import { HOME, MEET, MORNING_TICK, SLOT_TICKS, TRAVEL, ZONES } from '../content/town.ts';
 import { REAL_ONE_HIGH, inVoice, roundPrice } from './negotiation.ts';
+import { relicMul, relicSum } from './relics.ts';
 import { claimedWorth, fitsIn, inspect, rollGoods, worth } from './stock.ts';
 import { TICKS_PER_DAY } from './types.ts';
 import type { GameState, Habits, Meeting, MeetOption, Meetup, OwnedItem, SlotOption, Thread } from './types.ts';
@@ -28,7 +29,7 @@ export function travelTicks(state: GameState, from: string, to: string): number 
   const a = ZONES.find((z) => z.id === from), b = ZONES.find((z) => z.id === to);
   if (!a || !b) return TRAVEL.maxTicks;
   const raw = clamp(Math.round(Math.hypot(a.x - b.x, a.y - b.y) / TRAVEL.pixelsPerTick), 1, TRAVEL.maxTicks);
-  return Math.max(1, raw - (state.stats.hustle.level >= TRAVEL.hustleLevel ? 1 : 0));
+  return Math.max(1, raw - (state.stats.hustle.level >= TRAVEL.hustleLevel ? 1 : 0) - relicSum(state, 'driveSave'));
 }
 
 export function meetupFor(state: GameState, threadId: number): Meetup | null {
@@ -367,7 +368,7 @@ export function meetAct(state: GameState, key: string): boolean {
     const pool = Object.values(ITEMS).filter((i) => i.id !== t.itemId && (a.scenes.length === 0 || a.scenes.includes(i.scene)));
     if (pool.length > 0 && state.rng.bool(MEET.juicerChance)) {
       const goods = rollGoods(state.rng, state.rng.pick(pool).id, BACK_ROOM);
-      const price = Math.max(1, roundPrice(worth(goods) * state.rng.range(MEET.juicerPct[0], MEET.juicerPct[1])));
+      const price = Math.max(1, roundPrice(worth(goods) * state.rng.range(MEET.juicerPct[0], MEET.juicerPct[1]) * relicMul(state, 'buyMul')));
       meeting.juicer = { goods, price };
       // The offer line names the new item, not the one you came for.
       const line = state.rng.pick([...MEET_LINES.seller.juicer]).replaceAll('{item}', ITEMS[goods.itemId].name);

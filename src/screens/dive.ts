@@ -5,7 +5,7 @@ import { AMBIENT, FLAT } from '../render/batch.ts';
 import type { Batch } from '../render/batch.ts';
 import { clockText } from '../sim/game.ts';
 import {
-  finishPacking, fitsAt, known, leaveDive, packedCells, pieceName, place, pull, pullInfo, shoo, shooBlock, topAt, trunkBlocked, unplace,
+  finishPacking, fitsAt, known, leaveDive, packedCells, pieceName, place, pull, pullInfo, shoo, shooBlock, topAt, trunkBlocked, trunkCols, unplace,
   visibleCells,
 } from '../sim/dive.ts';
 import type { Dive, GameState, ItemState, Piece, Rescued, Tone } from '../sim/types.ts';
@@ -15,7 +15,7 @@ import type { Ui } from '../ui/ui.ts';
 /** Where the browser's content area starts, and the two grids inside it. */
 const X = 104;
 const PILE = { x: X, y: 38, cell: 22 };
-const TRUNK = { x: X, y: 40, cell: 30 };
+const TRUNK = { x: X, y: 40 };
 const SIDE = { x: X + DIVE.cols * PILE.cell + 6, w: 58 };
 
 const JUNK_COLOUR: Record<string, number> = { bag: C.plum3, box: C.brown1, pallet: C.brown0, mattress: C.grey1, tyre: C.grey0 };
@@ -173,8 +173,10 @@ export class DiveView {
 
   private drawPack(state: GameState, dive: Dive, itemHint: (g: ItemState) => string): void {
     const { ui, b } = this;
-    const { x: tx, y: ty, cell } = TRUNK;
-    const cols = DIVE.trunkCols, rows = DIVE.trunkRows;
+    const { x: tx, y: ty } = TRUNK;
+    const cols = trunkCols(state), rows = DIVE.trunkRows;
+    // A bigger car gets smaller squares so it still fits beside the list.
+    const cell = cols > 4 ? 20 : 30;
     ui.label('LOAD THE CAR', X, 27, C.teal0);
     ui.labelRight('WHAT YOU LEAVE IS GONE', X + 240, 27, C.teal1);
     b.rect(tx - 2, ty - 2, cols * cell + 4, rows * cell + 4, C.black);
@@ -195,7 +197,7 @@ export class DiveView {
       for (const [cx, cy] of cells) { at.set(key(cx, cy), h); b.rect(tx + cx * cell, ty + cy * cell, cell, cell, PACK_COLOURS[i % PACK_COLOURS.length], AMBIENT); }
       this.edges(cells, tx, ty, cell, C.black);
       const run = longestRun(cells);
-      ui.label(ITEMS[h.goods.itemId].name.toUpperCase().slice(0, Math.floor((run.n * cell - 4) / 6)), tx + run.x * cell + 3, ty + run.y * cell + 11, C.plum1);
+      ui.label(ITEMS[h.goods.itemId].name.toUpperCase().slice(0, Math.floor((run.n * cell - 4) / 6)), tx + run.x * cell + 3, ty + run.y * cell + Math.floor(cell / 2) - 4, C.plum1);
     });
 
     if (ui.input.keys.includes('r') || ui.input.keys.includes('R')) this.rot = (this.rot + 1) % 4;
@@ -220,13 +222,14 @@ export class DiveView {
 
     // The rescued things, in or out.
     const lx = tx + cols * cell + 8, lw = 244 - (cols * cell + 8);
+    const chars = Math.floor((lw - 22) / 6);
     dive.haul.slice(0, 7).forEach((h, i) => {
       const y = ty - 2 + i * 15;
       const hot = ui.over(lx, y, lw, 14);
       const mine = h.id === this.held;
       b.rect(lx, y, lw, 14, C.black);
       b.rect(lx + 1, y + 1, lw - 2, 12, mine ? C.yellow : hot ? C.lcd : C.cream);
-      ui.label(ITEMS[h.goods.itemId].name.slice(0, 12), lx + 4, y + 3, C.plum1);
+      ui.label(ITEMS[h.goods.itemId].name.slice(0, chars), lx + 4, y + 3, C.plum1);
       ui.labelRight(h.at ? 'IN' : ITEMS[h.goods.itemId].size, lx + lw - 4, y + 3, h.at ? C.teal0 : C.red1);
       if (hot) {
         this.hover = h.goods;
@@ -239,7 +242,7 @@ export class DiveView {
       }
     });
 
-    const by = ty + rows * cell + 8;
+    const by = ty + rows * 30 + 8;
     if (ui.button(tx, by, 56, 16, 'TURN IT', held !== null, held ? 'Turn what you are holding a quarter turn. The R key does the same.' : 'Pick something up first.')) this.rot = (this.rot + 1) % 4;
     const inCar = dive.haul.filter((h) => h.at).length;
     const out = dive.haul.length - inCar;

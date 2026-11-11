@@ -1,14 +1,17 @@
 import { ARCHETYPES, FEED_SIZE, SELLER_WEIGHTS } from '../content/archetypes.ts';
 import { FLIP_TICKS, HUSTLE_SAVING } from '../content/flipping.ts';
 import { ITEMS, SCENE_LABELS, STARTER_STOCK } from '../content/items.ts';
+import { LANDLORD_NAME, LANDLORD_TEXTS } from '../content/lines/landlord.ts';
 import { PLAYER_OPEN } from '../content/lines/player.ts';
+import { RENT, START_CASH } from '../content/run.ts';
 import { HOME } from '../content/town.ts';
 import { SATURDAY, SUNDAY, SUNDAY_RULES, WEEKEND_NOTES } from '../content/weekend.ts';
 import { meetupFor, schedule } from './meetup.ts';
 import { applyStyle, maybeDigress, openingLine, roundPrice, step, tacticOptions } from './negotiation.ts';
 import type { Said } from './negotiation.ts';
 import { PRNG } from './prng.ts';
-import { claimedWorth, defectDef, fitsIn, issues, plainGoods, rollGoods, roomFor, worth } from './stock.ts';
+import { relicMul, relicSum } from './relics.ts';
+import { claimedWorth, defectDef, fitsIn, issues, plainGoods, rollGoods, roomFor, trunkTakesLarge, worth } from './stock.ts';
 import { TICKS_PER_DAY } from './types.ts';
 import type { Contact, FlipAction, GameState, HaggleContext, Habits, ItemState, Listing, OwnedItem, TacticOption, Thread } from './types.ts';
 import {
@@ -17,8 +20,7 @@ import {
 
 /** Commands for the desk: the feed, chats and your own stock. Town commands are in meetup.ts. */
 
-export const START_CASH = 150;
-export const WEEK_ONE_RENT = 400;
+export { START_CASH };
 const PLAIN_HABITS: Habits = { over: 0, under: 0, fake: 0, dirty: 0.3, cond: [1, 2, 2, 1] };
 
 function rollFeed(state: GameState): void {
@@ -32,7 +34,7 @@ function rollFeed(state: GameState): void {
     const item = rng.pick(pool);
     taken.add(item.id);
     const goods = rollGoods(rng, item.id, a.habits ?? PLAIN_HABITS);
-    const person = rollPerson(rng, archetypeId, claimedWorth(goods), undefined, known);
+    const person = rollPerson(rng, archetypeId, claimedWorth(goods) * relicMul(state, 'buyMul'), undefined, known);
     if (known) {
       // They already rate you, and they are offering it to you first.
       person.realOne = 75;
@@ -61,7 +63,7 @@ export function newGame(seed: string): GameState {
     day: 0,
     tick: 0,
     cash: START_CASH,
-    rent: WEEK_ONE_RENT,
+    rent: RENT[0],
     rep: 0,
     scenes: { audioTech: zero(), home: zero(), vintage: zero(), tools: zero() },
     stats: { charm: zero(), eye: zero(), hustle: zero() },
@@ -76,12 +78,17 @@ export function newGame(seed: string): GameState {
     ledger: newLedger(START_CASH),
     dive: null,
     divedOn: -1,
-    trinkets: 0,
+    relics: [],
+    offer: null,
+    phase: 'play',
+    weeksPaid: 0,
+    totals: newLedger(START_CASH),
     nextId: 1,
   };
   // The box of junk: sound enough, but nobody has wiped it down in years.
   for (const itemId of STARTER_STOCK) own(state, plainGoods(itemId, { listed: 'fair', cond: 'fair', dirty: true }), 0, 'shelf');
   rollFeed(state);
+  landlordText(state);
   return state;
 }
 
@@ -131,6 +138,7 @@ function contextFor(state: GameState, thread: Thread): HaggleContext {
     hustle: state.stats.hustle.level,
     issue: buying && thread.goods ? issues(state, thread.goods)[0] ?? null : null,
     room: !buying || roomFor(state, thread.itemId) !== null,
+    concede: relicMul(state, 'concedeMul'),
   };
 }
 
@@ -140,7 +148,7 @@ export function optionsFor(state: GameState, thread: Thread): TacticOption[] {
   for (const o of opts) {
     if (dayOver(state)) { o.enabled = false; o.why = 'day is over'; }
     else if (o.enabled && state.tick + o.ticks > TICKS_PER_DAY && o.ticks > 1) { o.enabled = false; o.why = 'not enough day left'; }
-    else if (o.enabled && o.key === 'deliver' && stock && ITEMS[stock.itemId].size === 'L') { o.enabled = false; o.why = 'too big for your trunk'; }
+    else if (o.enabled && o.key === 'deliver' && stock && ITEMS[stock.itemId].size === 'L' && !trunkTakesLarge(state)) { o.enabled = false; o.why = 'too big for your trunk'; }
     else if (o.enabled && o.key === 'deliver' && thread.delivery) { o.enabled = false; o.why = 'you already offered'; }
   }
   return opts;
@@ -201,7 +209,7 @@ export function flipOptions(state: GameState, o: OwnedItem): FlipOption[] {
   if (!o.title) add('title', 'NEW TITLE', FLIP_TICKS.title, 0, 'Write a title people actually search for. More people message.');
   for (const id of o.defects) {
     const d = defectDef(o.itemId, id);
-    if (d) add(`fix:${id}`, `FIX ${d.short}`, d.ticks, d.parts, `Repair ${d.label}. It is worth more with that gone.`, d.level);
+    if (d) add(`fix:${id}`, `FIX ${d.short}`, d.ticks * relicMul(state, 'repairMul'), d.parts, `Repair ${d.label}. It is worth more with that gone.`, d.level);
   }
   return out;
 }
@@ -254,11 +262,27 @@ export function moveItem(state: GameState, uid: number, where: OwnedItem['where'
   return true;
 }
 
+/** The landlord's text for this morning. */
+function landlordText(state: GameState): void {
+  const short = Math.max(0, state.rent - state.cash);
+  const line = LANDLORD_TEXTS[state.day % 7][short > 0 ? 'short' : 'ok'];
+  news(state, `${LANDLORD_NAME}: ${line.replaceAll('{rent}', `$${state.rent}`).replaceAll('{short}', `$${short}`)}`, short > 0 ? 'bad' : 'plain');
+}
+
+/** Add today's ledger to the run's totals. Called once, when the day is finished with. */
+export function foldLedger(state: GameState): void {
+  const t = state.totals, l = state.ledger;
+  t.bought += l.bought; t.sold += l.sold; t.spent += l.spent; t.earned += l.earned;
+  t.noShows += l.noShows; t.missed += l.missed; t.driven += l.driven;
+  state.ledger = newLedger(state.cash);
+}
+
 /**
  * Morning. You wake up at home with the car unloaded as far as the shelves allow. Haggles left
  * open go cold. A price agreed with no time fixed is booked for first thing. Listings stay up.
  */
 export function nextDay(state: GameState): void {
+  foldLedger(state);
   state.meeting = null;
   state.dive = null;
   for (const m of state.meetups) if (m.state === 'set' && m.day <= state.day) missMeetup(state, m);
@@ -272,7 +296,7 @@ export function nextDay(state: GameState): void {
     }
   }
   state.day += 1;
-  state.tick = 0;
+  state.tick = -relicSum(state, 'dayTicks');
   state.zone = HOME;
   for (const o of state.inventory) {
     o.asks = 0;
@@ -282,6 +306,7 @@ export function nextDay(state: GameState): void {
   rollFeed(state);
   if (state.day % 7 === SATURDAY) news(state, WEEKEND_NOTES.saturday, 'rare');
   if (state.day % 7 === SUNDAY) news(state, WEEKEND_NOTES.sunday, 'rare');
+  landlordText(state);
 }
 
 /**
