@@ -1,13 +1,14 @@
 import { describe as suite, expect, it } from 'vitest';
 import { ARCHETYPES, FEED_SIZE } from '../src/content/archetypes.ts';
-import { INTEREST, SHELF_SPACE, STAT_XP, TRUNK_SPACE } from '../src/content/flipping.ts';
+import { INTEREST, SHELF_SPACE, STAT_XP, TIERS, TRUNK_SPACE } from '../src/content/flipping.ts';
 import { ITEMS } from '../src/content/items.ts';
 import { act, closeNow, flip, flipOptions, moveItem, newGame, nextDay, openThread, optionsFor, setPrice, spawn, wait } from '../src/sim/game.ts';
 import { agenda, drive, meetAct, meetBlock, meetOptions, schedule, slotOptions, startMeeting } from '../src/sim/meetup.ts';
 import { PRNG } from '../src/sim/prng.ts';
-import { describe, guess, interest, issues, plainGoods, spaceUsed, worth } from '../src/sim/stock.ts';
+import { describe, feedTiers, guess, interest, issues, partsCost, plainGoods, spaceUsed, worth } from '../src/sim/stock.ts';
 import { CATEGORIES, TICKS_PER_DAY } from '../src/sim/types.ts';
 import type { GameState, OwnedItem } from '../src/sim/types.ts';
+import { own } from '../src/sim/world.ts';
 
 const seeds = Array.from({ length: 60 }, (_, i) => `S-${i}`);
 
@@ -16,9 +17,62 @@ function stock(state: GameState, itemId: string): OwnedItem {
 }
 
 suite('items', () => {
-  it('there are forty items, five in each of eight categories', () => {
-    expect(Object.keys(ITEMS).length).toBe(40);
-    for (const c of CATEGORIES) expect(Object.values(ITEMS).filter((i) => i.category === c).length).toBe(5);
+  it('there are forty junk items, five in each of eight categories, and one dearer thing per category per tier', () => {
+    const tier = (t: number) => Object.values(ITEMS).filter((i) => i.tier === t);
+    expect(tier(1).length).toBe(40);
+    for (const c of CATEGORIES) {
+      expect(tier(1).filter((i) => i.category === c).length).toBe(5);
+      expect(tier(2).filter((i) => i.category === c).length).toBe(1);
+      expect(tier(3).filter((i) => i.category === c).length).toBe(1);
+    }
+    expect(Object.keys(ITEMS).length).toBe(56);
+  });
+
+  it('week one is junk only; dearer stock arrives with the weeks and never before its week', () => {
+    const seen = [0, 0, 0, 0, 0, 0, 0, 0].map(() => [0, 0, 0]);
+    for (let s = 0; s < 12; s++) {
+      const state = newGame(`TIER-${s}`);
+      for (let day = 0; day < 56; day++) {
+        for (const l of state.listings) seen[Math.floor(day / 7)][ITEMS[l.itemId].tier - 1] += 1;
+        nextDay(state);
+      }
+    }
+    expect(seen[0][1] + seen[0][2]).toBe(0);
+    expect(seen[1][1]).toBeGreaterThan(0);
+    for (let w = 0; w < 3; w++) expect(seen[w][2]).toBe(0);
+    expect(seen[7][2]).toBeGreaterThan(seen[3][2]);
+    expect(seen[7][0] / (seen[7][0] + seen[7][1] + seen[7][2])).toBeLessThan(0.6);
+  });
+
+  it('Rep moves the feed toward dearer stock, but cannot open a tier early', () => {
+    const state = newGame('REP-FEED');
+    state.rep = 50;
+    expect(feedTiers(state)).toEqual([1, 0, 0]);
+    state.day = 7;
+    const good = feedTiers(state);
+    state.rep = -50;
+    const bad = feedTiers(state);
+    state.rep = 0;
+    const plain = feedTiers(state);
+    expect(good[1]).toBeGreaterThan(plain[1]);
+    expect(bad[1]).toBeLessThan(plain[1]);
+    expect(bad[1]).toBeGreaterThanOrEqual(0);
+    expect(good[2]).toBe(0);
+    for (const w of [good, bad, plain]) expect(w[0] + w[1] + w[2]).toBeCloseTo(1, 6);
+  });
+
+  it('dear things draw fewer buyers and take dearer parts', () => {
+    const state = newGame('TIER-BUYERS');
+    const at = (itemId: string): number => {
+      const o = own(state, plainGoods(itemId), 0, 'shelf');
+      setPrice(state, o.uid, worth(o));
+      return interest(state, o);
+    };
+    const junk = at('lamp'), mid = at('watch'), top = at('rarerecord');
+    expect(mid).toBeLessThan(junk);
+    expect(top).toBeLessThan(mid);
+    expect(partsCost('watch', 10)).toBe(10 * TIERS.parts[1]);
+    expect(partsCost('lamp', 10)).toBe(10);
   });
 
   it('dirt, defects and being fake all cost value; condition scales it', () => {

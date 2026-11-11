@@ -4,7 +4,7 @@ import { MEET_LINES, MEET_NOTES, STAY_OFFERS } from '../content/lines/meetup.ts'
 import { HOME, MEET, MORNING_TICK, SLOT_TICKS, TRAVEL, ZONES } from '../content/town.ts';
 import { REAL_ONE_HIGH, inVoice, roundPrice } from './negotiation.ts';
 import { relicMul, relicSum } from './relics.ts';
-import { claimedWorth, fitsIn, inspect, rollGoods, worth } from './stock.ts';
+import { claimedWorth, feedTiers, fitsIn, inspect, rollGoods, worth } from './stock.ts';
 import { TICKS_PER_DAY } from './types.ts';
 import type { GameState, Habits, Meeting, MeetOption, Meetup, OwnedItem, SlotOption, Thread } from './types.ts';
 import { acquire, advance, gainScene, gainStat, meetupGrace, news, note, releaseStock, say, settle } from './world.ts';
@@ -366,7 +366,9 @@ export function meetAct(state: GameState, key: string): boolean {
     note(state, t, `${MEET.stayTicks / 4} hours later...`);
     p.realOne = clamp(p.realOne + MEET.stayRespect, 0, 100);
     gainStat(state, t, 'charm', 1);
-    const pool = Object.values(ITEMS).filter((i) => i.id !== t.itemId && (a.scenes.length === 0 || a.scenes.includes(i.scene)));
+    // The back room holds nothing dearer than the feed would show you this week.
+    const open = feedTiers(state);
+    const pool = Object.values(ITEMS).filter((i) => i.id !== t.itemId && open[i.tier - 1] > 0 && (a.scenes.length === 0 || a.scenes.includes(i.scene)));
     if (pool.length > 0 && state.rng.bool(MEET.juicerChance)) {
       const goods = rollGoods(state.rng, state.rng.pick(pool).id, BACK_ROOM);
       const price = Math.max(1, roundPrice(worth(goods) * state.rng.range(MEET.juicerPct[0], MEET.juicerPct[1]) * relicMul(state, 'buyMul')));

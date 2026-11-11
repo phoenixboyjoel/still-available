@@ -128,7 +128,8 @@ function buildPile(state: GameState): { pile: Piece[]; raccoon: Dive['raccoon'] 
   const queue: { order: number; add: () => void }[] = [];
   const lucky = relicSum(state, 'dumpLuck') > 0;
   if (rng.bool(lucky ? DIVE.luckyRelicChance : DIVE.relicChance)) queue.push({ order: -10, add: () => { drop(rng, pile, [[0, 0]], (c, z) => base('relic', c, z)); } });
-  const pool = rng.shuffle(Object.values(ITEMS).filter((i) => i.size !== 'L'));
+  // Nobody throws out the good stuff: the bins are junk.
+  const pool = rng.shuffle(Object.values(ITEMS).filter((i) => i.size !== 'L' && i.tier === 1));
   for (const item of pool.slice(0, rng.int(DIVE.items[0], DIVE.items[1]))) {
     const goods = rollGoods(rng, item.id, lucky ? DUMP_LUCKY_HABITS : DUMP_HABITS);
     const shape = rotated(shapeOf(item.id), rng.int(0, 3));

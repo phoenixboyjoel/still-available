@@ -6,7 +6,7 @@ import { ITEM_ART } from '../src/art/items.ts';
 import { MUSIC, SFX } from '../src/audio/sounds.ts';
 import { RELIC_ART } from '../src/art/relics.ts';
 import { ARCHETYPES, BUYER_WEIGHTS, SELLER_WEIGHTS, reactionFor } from '../src/content/archetypes.ts';
-import { DEFECTS, INTEREST, SHELF_SPACE, SIZE_UNITS, TRUNK_SPACE } from '../src/content/flipping.ts';
+import { DEFECTS, INTEREST, SHELF_SPACE, SIZE_UNITS, TIERS, TRUNK_SPACE } from '../src/content/flipping.ts';
 import { ITEMS, STARTER_STOCK } from '../src/content/items.ts';
 import { LANDLORD_NOTES, LANDLORD_TEXTS } from '../src/content/lines/landlord.ts';
 import { MEET_LINES, MEET_NOTES, STAY_OFFERS } from '../src/content/lines/meetup.ts';
@@ -114,6 +114,31 @@ for (const [id, item] of Object.entries(ITEMS)) {
   item.blurbs.forEach((l) => checkText(`item ${id}`, l));
   if (item.name.length > 12) err(`item ${id}: name is over 12 characters and will not fit the item card`);
 }
+// Run economy step 2: three tiers of stock.
+for (const [id, item] of Object.entries(ITEMS)) {
+  const band = TIERS.value[item.tier - 1];
+  if (!band) { err(`item ${id}: tier ${item.tier} does not exist`); continue; }
+  if (item.value < band[0] || item.value >= band[1]) err(`item ${id}: $${item.value} is outside tier ${item.tier} ($${band[0]} to $${band[1]})`);
+}
+for (let tier = 1; tier <= TIERS.value.length; tier++) {
+  for (const cat of CATEGORIES) if (!Object.values(ITEMS).some((i) => i.tier === tier && i.category === cat)) err(`tier ${tier}: nothing in category ${cat}`);
+  if (tier > 1 && TIERS.value[tier - 1][0] < TIERS.value[tier - 2][1]) err(`tier ${tier} overlaps the tier below it`);
+}
+for (const list of [TIERS.interest, TIERS.parts]) if (list.length !== TIERS.value.length) err('a tier list is the wrong length');
+for (let i = 1; i < TIERS.interest.length; i++) {
+  if (TIERS.interest[i] > TIERS.interest[i - 1] || TIERS.interest[i] <= 0) err('buyer interest must fall with the tier and stay above zero');
+  if (TIERS.parts[i] < TIERS.parts[i - 1]) err('parts must not get cheaper with the tier');
+}
+if (TIERS.feed.length !== RENT.length) err(`the feed table has ${TIERS.feed.length} weeks and the run has ${RENT.length}`);
+TIERS.feed.forEach((row, w) => {
+  if (row.length !== TIERS.value.length || row.some((v) => v < 0)) err(`feed week ${w + 1}: needs one share per tier, none negative`);
+  if (Math.abs(row.reduce((a, b) => a + b, 0) - 1) > 0.001) err(`feed week ${w + 1}: shares do not add up to 1`);
+  if (w > 0 && row[0] > TIERS.feed[w - 1][0]) err(`feed week ${w + 1}: more junk than the week before`);
+});
+if (TIERS.feed[0][0] !== 1) err('week one must be junk only: its numbers were tuned that way');
+if (TIERS.repShift < 0 || TIERS.repShiftMax < 0 || TIERS.repShiftMax > 0.5) err('the Rep shift on the feed is out of range');
+for (const id of STARTER_STOCK) if (ITEMS[id] && ITEMS[id].tier !== 1) err(`starter stock "${id}" is not junk`);
+
 for (const id of Object.keys(ITEM_ART)) if (!Object.values(ITEMS).some((i) => i.art === id)) warns.push(`art "${id}" is not used by any item`);
 for (const id of STARTER_STOCK) if (!ITEMS[id]) err(`starter stock names an unknown item "${id}"`);
 
@@ -152,7 +177,7 @@ for (let i = 1; i < INTEREST.curve.length; i++) {
 }
 if (STARTER_STOCK.reduce((n, id) => n + SIZE_UNITS[ITEMS[id]?.size ?? 'S'], 0) > SHELF_SPACE) err('starter stock does not fit on the shelves');
 for (const size of ['S', 'M', 'L'] as const) if (!Object.values(ITEMS).some((i) => i.size === size)) err(`no size ${size} item`);
-if (!Object.values(ITEMS).some((i) => i.size === 'S')) err('no size S item for freebies');
+if (!Object.values(ITEMS).some((i) => i.size === 'S' && i.tier === 1)) err('no junk size S item for freebies');
 
 for (const role of ['seller', 'buyer'] as const) {
   const tactics: Tactic[] = [...(role === 'seller' ? SELLER_TACTICS : BUYER_TACTICS), 'accept', 'walk', 'report'];
@@ -225,7 +250,7 @@ for (const c of FRAGILE) if (!CATEGORIES.includes(c)) err(`fragile category ${c}
 if (DIVE.guard[0] > DIVE.guard[1] || DIVE.guard[0] < 4) err('guard patience range is wrong');
 if (DIVE.stamina < 4 || DIVE.ticks < 1 || DIVE.ticks > 40) err('dive stamina or length is out of range');
 for (const k of ['raccoonChance', 'relicChance'] as const) if (DIVE[k] < 0 || DIVE[k] > 1) err(`dive ${k} is not a chance`);
-if (Object.values(ITEMS).filter((i) => i.size !== 'L').length < DIVE.items[1]) err('not enough small and medium items to fill the bins');
+if (Object.values(ITEMS).filter((i) => i.size !== 'L' && i.tier === 1).length < DIVE.items[1]) err('not enough small and medium items to fill the bins');
 if (SUNDAY_RULES.workMul <= 0 || SUNDAY_RULES.workMul > 1 || SUNDAY_RULES.feedMul <= 0 || SUNDAY_RULES.feedMul > 1) err('Sunday rules must be shares');
 Object.entries(WEEKEND_NOTES).forEach(([k, l]) => checkText(`weekend note ${k}`, l));
 

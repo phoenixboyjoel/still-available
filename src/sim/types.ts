@@ -128,9 +128,13 @@ export const CONDITIONS: Condition[] = ['rough', 'fair', 'good', 'mint'];
 
 export type Size = 'S' | 'M' | 'L';
 
+/** How dear a kind of thing is: 1 is junk, 3 is the stuff people fly in for. */
+export type Tier = 1 | 2 | 3;
+
 export interface ItemDef {
   id: string;
   name: string;
+  tier: Tier;
   /** What a genuine one resells for in good condition, clean, with nothing wrong. */
   value: number;
   size: Size;

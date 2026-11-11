@@ -2,8 +2,8 @@
 
 Engine: Vite + TypeScript + three.js (no other runtime libraries) - Repo: `C:\PFS\projects\still-available` - Vault note: TODO(joel): no project code or vault note assigned yet
 
-Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Now building: `docs/run-economy.md` (step 1 of 5
-done: the full-run bot; weeks 3 and up cannot be won yet, which steps 2 to 4 fix). First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
+Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Now building: `docs/run-economy.md` (steps 1 and 2 of 5
+done: the full-run bot and three tiers of stock; nobody can win a run yet, which steps 3 and 4 fix). First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
 flicker, the cash tick-up and portrait reactions). Nothing here has been hand-played or tuned by ear yet.
 
 ## Run
@@ -59,6 +59,10 @@ reloads it and wipes the run.
   state with last frame and names what happened; `Feel` maps each name to a sound, shake, flash or flicker. A new
   cue is a new event name there, not a call from `src/sim`. Every sound is data in `src/audio/sounds.ts`;
   `src/audio/audio.ts` is the only synthesis code. `Math.random` is fine in audio and the renderer, never in the sim.
+- Every item has a `tier` (1 junk, 2, 3). The dearer ones are the `DEARER` table in `src/content/items.ts`, their art
+  is `src/art/items-tiers.ts`, and every tier number (value bands, the feed's mix by week, buyer interest, parts
+  cost) is `TIERS` in `src/content/flipping.ts`. Week one is junk only and must deal exactly as it did before tiers:
+  do not add a dice roll to a junk-only week. The bins and free gifts are always junk.
 - Anything that takes a listed item out of `state.inventory` must call `releaseStock()` (`src/sim/world.ts`), or chats
   about it stay open with nothing behind them. `settle()` does it for a sale.
 - Saves are `src/sim/save.ts` (pure) and `src/storage.ts` (localStorage). Anything added to `GameState` must

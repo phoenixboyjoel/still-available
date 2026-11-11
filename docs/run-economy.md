@@ -1,6 +1,6 @@
 # Run economy: making weeks 2 to 8 winnable
 
-Status: step 1 of 5 built (2026-11-11); see "Step 1 results" at the end. Written 2026-11-11. Every number below is a starting value for the bot to
+Status: steps 1 and 2 of 5 built (2026-11-11); see the results sections at the end. Written 2026-11-11. Every number below is a starting value for the bot to
 tune, the same as the rest of `docs/DESIGN.md`. Names of items and upgrades are drafts for Joel.
 
 ## The problem, measured
@@ -147,3 +147,27 @@ which relics to take. It does not yet reinvest or buy anything, because there is
 - **The report farm is capped** at one point of Rep a day (`REPORT_REP_PER_DAY`). The first-timer's
   week-one Rep fell from +6.8 to +2.4 and its week-one win rate from 56.3% to 52.5%.
 - Saves are version 2: the daily ledger now counts reports. Saves from before are refused.
+
+## Step 2 results (2026-11-11)
+
+Sixteen dearer items are in, one per category in tier 2 ($300 to $550) and tier 3 ($950 to $2,400),
+with art and draft blurbs. `TIERS` in `src/content/flipping.ts` holds the feed's mix by week, the
+Rep shift, buyer interest by tier (1, 0.7, 0.45) and the parts multiplier (1, 3, 8). Rent is
+unchanged, so this table shows tiers alone:
+
+| Bot | Wk 1 | Wk 2 | Wk 3 | Wk 4 | Wk 5 | Wk 6 | Wk 7 | Wk 8 | Won |
+|---|---|---|---|---|---|---|---|---|---|
+| Careful first-timer | 54% | 37% | 23% | 36% | 20% | 0% | | | 0 |
+| Knows the game | 84% | 77% | 70% | 65% | 63% | 48% | 15% | 0% | 0 |
+
+Each figure is the share of runs reaching that week that paid it. The knows-the-game bot's median
+Sunday cash now climbs every week: $554, $921, $1,308, $1,806, $2,616, $3,459, $3,876, $4,658.
+It has $400 to $1,100 left on a Monday. Four runs in 300 reached week 8.
+
+- Week one is untouched: 52.5%, the same dice as before tiers.
+- Things decided while building, beyond the plan: parts for a repair cost more on dear items, or a
+  $25 fix on a $2,000 thing would be free money; the bins, free gifts and the junk on a profile
+  page are always tier 1; a seller's back room at a meetup holds nothing dearer than that week's feed.
+- The item card does not show the tier. The price does that job; a mark can be added if it is missed.
+- Not looked at: whether the bots are right to buy dear things as eagerly as they do, and whether
+  eight people who haggle over a $60 lamp feel right haggling over a $2,400 guitar.

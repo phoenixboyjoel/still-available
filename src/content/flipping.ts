@@ -90,6 +90,27 @@ export const INTEREST = {
   buyerCeiling: 1.1,
 };
 
+/**
+ * The three tiers of stock. Starting values for the bot to tune (docs/run-economy.md).
+ * Every list is indexed by tier - 1.
+ */
+export const TIERS = {
+  /** What a good, clean one may be worth: at least the first number, under the second. */
+  value: [[5, 250], [250, 900], [900, 2600]] as [number, number][],
+  /** Share of each tier among the morning's listings, week by week. Week one is junk only. */
+  feed: [
+    [1, 0, 0], [0.85, 0.15, 0], [0.7, 0.3, 0], [0.55, 0.38, 0.07],
+    [0.45, 0.4, 0.15], [0.35, 0.42, 0.23], [0.3, 0.4, 0.3], [0.25, 0.4, 0.35],
+  ] as number[][],
+  /** Each point of Rep moves this much of the feed between junk and the tiers already open that week. */
+  repShift: 0.01,
+  repShiftMax: 0.15,
+  /** Buyers for dear things are rarer: a multiplier on interest. */
+  interest: [1, 0.7, 0.45],
+  /** Parts for a repair cost this many times the price on the defect. */
+  parts: [1, 3, 8],
+};
+
 /** XP needed to reach level 1, 2, 3 of a stat. */
 export const STAT_XP = [4, 10, 18];
 export const STAT_LABELS: Record<StatId, string> = { charm: 'CHARM', eye: 'EYE', hustle: 'HUSTLE' };

@@ -39,7 +39,8 @@ export function rollPerson(rng: PRNG, archetypeId: string, listPrice: number, ba
   const from = seller || a.scam ? listPrice : base;
   const open = roundPrice(from * rng.range(a.openPct[0], a.openPct[1]));
   const ask = seller ? open : listPrice;
-  const others = rng.shuffle(Object.values(ITEMS).map((i) => i.name)).slice(0, 3);
+  // What else is on their profile is always junk; it also keeps week one dealing as it did before tiers.
+  const others = rng.shuffle(Object.values(ITEMS).filter((i) => i.tier === 1).map((i) => i.name)).slice(0, 3);
   return {
     name: known?.name ?? `${rng.pick(FIRST_NAMES)} ${rng.pick([...LAST_INITIALS])}.`,
     archetype: archetypeId,
@@ -244,7 +245,7 @@ export function settle(state: GameState, thread: Thread): void {
     if (p.realOne >= REAL_ONE_HIGH) {
       remember(state, p, 'realOne');
       if (p.role === 'seller' && state.rng.bool(0.5)) {
-        const gift = state.rng.pick(Object.values(ITEMS).filter((i) => i.size === 'S'));
+        const gift = state.rng.pick(Object.values(ITEMS).filter((i) => i.size === 'S' && i.tier === 1));
         const where = roomFor(state, gift.id);
         if (where) {
           own(state, plainGoods(gift.id, { listed: 'fair', cond: 'fair' }), 0, state.zone !== HOME && fitsIn(state, gift.id, 'trunk') ? 'trunk' : where);

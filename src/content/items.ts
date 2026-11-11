@@ -1,4 +1,4 @@
-import type { Category, ItemDef, SceneId, Size } from '../sim/types.ts';
+import type { Category, ItemDef, SceneId, Size, Tier } from '../sim/types.ts';
 
 // Blurbs are DRAFT — Joel edits. Values are starting numbers for the bot to tune.
 // `value` is what a genuine, clean one in good condition resells for.
@@ -71,12 +71,39 @@ const ROWS: Record<Category, Row[]> = {
   ],
 };
 
+/**
+ * The dearer stock: one thing per category in tier 2 and in tier 3. It only turns up in the feed
+ * from the second week on (`TIERS.feed` in flipping.ts). Value bands are in `TIERS.value`.
+ */
+const DEARER: Record<2 | 3, Record<Category, Row>> = {
+  2: {
+    audio: ['tubeamp', 'tube amp', 420, 'M', ['Tube amp. Glows. Takes a minute to warm up, like me.', 'Valve amplifier from my uncle. He was particular.']],
+    tech: ['camcorder', 'camcorder', 300, 'S', ['Broadcast camcorder. Shot three weddings on it.', 'Pro video camera with the case and two batteries.']],
+    furniture: ['credenza', 'credenza', 480, 'L', ['Mid century credenza. Teak I am told.', 'Long sideboard with sliding doors. Very heavy.']],
+    decor: ['chandelier', 'chandelier', 350, 'M', ['Brass chandelier, all the crystals, I counted.', 'Chandelier from the dining room. Bring a ladder.']],
+    media: ['signedbook', 'signed book', 320, 'S', ['Signed first printing. Signature is on the title page.', 'Author signed it to someone called Pat. Still.'], true],
+    collectible: ['watch', 'wrist watch', 550, 'S', ['Mechanical watch. Runs. Was my grandfathers.', 'Old wind up watch, keeps time within reason.'], true],
+    tool: ['welder', 'welder', 380, 'M', ['Wire feed welder with the cart. Mask not included.', 'Welder, barely used, the hobby did not take.']],
+    appliance: ['espresso', 'espresso rig', 450, 'M', ['Cafe espresso machine. One group. Needs plumbing in.', 'Proper espresso machine from the shop that closed.']],
+  },
+  3: {
+    audio: ['reeltoreel', 'reel to reel', 1100, 'M', ['Studio reel to reel. Serviced once, long ago.', 'Tape machine from a radio station. Weighs a lot.']],
+    tech: ['arcade', 'arcade cab', 1500, 'L', ['Arcade cabinet. Works. Has all my high scores.', 'Stand up arcade game from the pizza place.']],
+    furniture: ['lounge', 'lounge chair', 1800, 'L', ['Designer lounge chair. The real one I believe.', 'Leather lounge chair. Ottoman went in the divorce.'], true],
+    decor: ['painting', 'oil painting', 1400, 'M', ['Oil painting, signed, hung in the hall for 50 years.', 'Landscape in a gilt frame. Somebody was good.'], true],
+    media: ['rarerecord', 'rare record', 950, 'S', ['First pressing. Played twice. I have the receipt.', 'The record collectors keep emailing me about.'], true],
+    collectible: ['guitar', 'old guitar', 2400, 'M', ['Sixties guitar. Original everything except strings.', 'Dads guitar from the band. Case smells of smoke.'], true],
+    tool: ['lathe', 'metal lathe', 1300, 'L', ['Metal lathe with tooling. Three phase. You move it.', 'Machinists lathe from a shop that shut. Cast iron.']],
+    appliance: ['range', 'enamel range', 1000, 'L', ['Enamel range from the forties. Everything lights.', 'Cream enamel stove. Restored. Mostly.']],
+  },
+};
+
 export const ITEMS: Record<string, ItemDef> = {};
-for (const [category, rows] of Object.entries(ROWS) as [Category, Row[]][]) {
-  for (const [id, name, value, size, blurbs, fakeable] of rows) {
-    ITEMS[id] = { id, name, value, size, category, scene: SCENE_OF[category], art: `item.${id}`, blurbs, fakeable };
-  }
-}
+const define = (tier: Tier, category: Category, [id, name, value, size, blurbs, fakeable]: Row): void => {
+  ITEMS[id] = { id, name, tier, value, size, category, scene: SCENE_OF[category], art: `item.${id}`, blurbs, fakeable };
+};
+for (const [category, rows] of Object.entries(ROWS) as [Category, Row[]][]) for (const row of rows) define(1, category, row);
+for (const tier of [2, 3] as const) for (const [category, row] of Object.entries(DEARER[tier]) as [Category, Row][]) define(tier, category, row);
 
 /** What is in the box of junk you start the run with. */
 export const STARTER_STOCK = ['drill', 'tv'];

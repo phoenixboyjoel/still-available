@@ -1,6 +1,6 @@
 import {
   CONDITION_LABEL, CONDITION_VALUE, DEFECTS, DEFECT_CHANCE, DIRTY_VALUE, FAKE_VALUE, GUESS_SPREAD, INSIGHT, INTEREST,
-  SECOND_DEFECT_CHANCE, SHELF_SPACE, SIZE_UNITS, TRUNK_SPACE,
+  SECOND_DEFECT_CHANCE, SHELF_SPACE, SIZE_UNITS, TIERS, TRUNK_SPACE,
 } from '../content/flipping.ts';
 import { ITEMS } from '../content/items.ts';
 import { MEET } from '../content/town.ts';
@@ -165,6 +165,26 @@ export function quality(o: OwnedItem): number {
 }
 
 /** Expected buyer messages a day for one of your listings. */
+/**
+ * How this morning's listings split between the tiers. The week sets it; Rep then moves a little
+ * between junk and whatever dearer tiers are already open. A tier the week has not opened stays shut.
+ */
+export function feedTiers(state: GameState): number[] {
+  const w = [...TIERS.feed[Math.min(Math.floor(state.day / 7), TIERS.feed.length - 1)]];
+  const dear = w[1] + w[2];
+  if (dear <= 0) return w;
+  const shift = Math.max(-Math.min(TIERS.repShiftMax, dear), Math.min(TIERS.repShiftMax, w[0], state.rep * TIERS.repShift));
+  w[0] -= shift;
+  w[1] += shift * (w[1] / dear);
+  w[2] += shift * (w[2] / dear);
+  return w;
+}
+
+/** What the parts for a repair cost on this item: dear things take dear parts. */
+export function partsCost(itemId: string, parts: number): number {
+  return parts * TIERS.parts[ITEMS[itemId].tier - 1];
+}
+
 export function interest(state: GameState, o: OwnedItem): number {
   if (o.price === null) return 0;
   const r = o.price / worth(o);
@@ -174,5 +194,5 @@ export function interest(state: GameState, o: OwnedItem): number {
     if (r > c[i - 1][0] && r <= c[i][0]) mult = c[i - 1][1] + ((r - c[i - 1][0]) / (c[i][0] - c[i - 1][0])) * (c[i][1] - c[i - 1][1]);
   }
   const rep = Math.max(INTEREST.repClamp[0], Math.min(INTEREST.repClamp[1], 1 + INTEREST.perRep * state.rep));
-  return (INTEREST.base + INTEREST.perQuality * (quality(o) + relicSum(state, 'qualityAdd'))) * mult * rep;
+  return (INTEREST.base + INTEREST.perQuality * (quality(o) + relicSum(state, 'qualityAdd'))) * mult * rep * TIERS.interest[ITEMS[o.itemId].tier - 1];
 }
