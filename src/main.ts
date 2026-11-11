@@ -1,0 +1,76 @@
+import { Atlas } from './art/atlas.ts';
+import { ITEM_ART } from './art/items.ts';
+import { Batch } from './render/batch.ts';
+import { PixelRenderer } from './render/pixel-renderer.ts';
+import type { Quality } from './render/pixel-renderer.ts';
+import { DeskScreen } from './screens/desk.ts';
+import { newGame } from './sim/game.ts';
+import { makeRandomSeedString } from './sim/prng.ts';
+import { Ui } from './ui/ui.ts';
+import type { Input } from './ui/ui.ts';
+
+const params = new URLSearchParams(location.search);
+const canvas = document.getElementById('game') as HTMLCanvasElement;
+
+const atlas = new Atlas();
+for (const [name, draw] of Object.entries(ITEM_ART)) atlas.add(name, draw());
+
+const batch = new Batch(atlas);
+const renderer = new PixelRenderer(canvas, batch);
+const q = params.get('q');
+// Low-core machines start on medium; ?q= overrides, F2 cycles.
+renderer.quality = q === 'low' || q === 'medium' || q === 'high' ? q : (navigator.hardwareConcurrency ?? 8) <= 4 ? 'medium' : 'high';
+
+const state = newGame(params.get('seed') ?? makeRandomSeedString());
+const input: Input = { mx: -1, my: -1, clicked: false, keys: [] };
+const ui = new Ui(batch, input);
+const desk = new DeskScreen(state, ui, batch, renderer);
+
+canvas.addEventListener('mousemove', (e) => {
+  const p = renderer.toScreen(e.clientX, e.clientY);
+  input.mx = p.x; input.my = p.y;
+});
+canvas.addEventListener('mousedown', (e) => {
+  const p = renderer.toScreen(e.clientX, e.clientY);
+  input.mx = p.x; input.my = p.y;
+  input.clicked = true;
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'F2') {
+    const order: Quality[] = ['low', 'medium', 'high'];
+    renderer.quality = order[(order.indexOf(renderer.quality) + 1) % 3];
+    e.preventDefault();
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  input.keys.push(e.key);
+  if (e.key === ' ') e.preventDefault();
+});
+
+let last = performance.now();
+let frames = 0;
+let fps = 0;
+let fpsClock = 0;
+function frame(now: number): void {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  fpsClock += dt; frames++;
+  if (fpsClock >= 1) { fps = frames / fpsClock; frames = 0; fpsClock = 0; }
+  desk.update(dt);
+  renderer.render(now / 1000, dt);
+  input.clicked = false;
+  input.keys.length = 0;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Debug hook for bots and the console. Not a public API.
+Object.assign(window, {
+  game: {
+    state, desk, renderer, input,
+    get fps() { return fps; },
+    /** Click at 480x270 screen coordinates on the next frame. */
+    click(x: number, y: number) { input.mx = x; input.my = y; input.clicked = true; },
+    key(k: string) { input.keys.push(k); },
+  },
+});
