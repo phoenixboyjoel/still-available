@@ -270,15 +270,20 @@ export function settle(state: GameState, thread: Thread): void {
     }
   }
 
-  // The item can only be sold once: everyone else asking about it, or on their way, is out of luck.
-  if (stockIndex >= 0 && (thread.outcome === 'deal' || thread.outcome === 'scammed')) {
-    for (const t of state.threads) {
-      if (t === thread || t.stockUid !== thread.stockUid || (t.outcome !== 'open' && t.outcome !== 'agreed')) continue;
-      t.outcome = 'gone';
-      t.pending = null;
-      t.replyBy = null;
-      note(state, t, 'You sold it to someone else.', 'plain');
-      for (const m of state.meetups) if (m.threadId === t.id && m.state === 'set') m.state = 'done';
-    }
+  if (stockIndex >= 0 && (thread.outcome === 'deal' || thread.outcome === 'scammed')) releaseStock(state, thread);
+}
+
+/**
+ * The item in this chat has left your hands, so everyone else asking about it, or on their way for
+ * it, is out of luck. Call it from anywhere that takes a listed item out of the inventory.
+ */
+export function releaseStock(state: GameState, thread: Thread): void {
+  for (const t of state.threads) {
+    if (t === thread || t.stockUid === null || t.stockUid !== thread.stockUid || (t.outcome !== 'open' && t.outcome !== 'agreed')) continue;
+    t.outcome = 'gone';
+    t.pending = null;
+    t.replyBy = null;
+    note(state, t, 'You sold it to someone else.', 'plain');
+    for (const m of state.meetups) if (m.threadId === t.id && m.state === 'set') m.state = 'done';
   }
 }

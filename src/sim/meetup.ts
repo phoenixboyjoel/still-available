@@ -7,7 +7,7 @@ import { relicMul, relicSum } from './relics.ts';
 import { claimedWorth, fitsIn, inspect, rollGoods, worth } from './stock.ts';
 import { TICKS_PER_DAY } from './types.ts';
 import type { GameState, Habits, Meeting, MeetOption, Meetup, OwnedItem, SlotOption, Thread } from './types.ts';
-import { acquire, advance, gainScene, gainStat, meetupGrace, news, note, say, settle } from './world.ts';
+import { acquire, advance, gainScene, gainStat, meetupGrace, news, note, releaseStock, say, settle } from './world.ts';
 
 /** Town commands: fixing a time, driving, and the scene at the door. */
 
@@ -349,6 +349,7 @@ export function meetAct(state: GameState, key: string): boolean {
     if (meeting.funny) {
       them(state, t, MEET_LINES.buyer.paid);
       state.inventory.splice(state.inventory.indexOf(o), 1);
+      releaseStock(state, t);
       note(state, t, MEET_NOTES.funnyTaken.replace('{item}', ITEMS[t.itemId].name), 'bad');
       end(state, t, 'scammed');
       return true;

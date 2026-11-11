@@ -213,6 +213,26 @@ suite('selling in person', () => {
     expect(rude.state.rep).toBe(-1);
   });
 
+  it('an item lost to counterfeit cash closes every other chat about it', () => {
+    const state = newGame('FUNNY-OTHERS');
+    const a = agree(state, 'lowballer', 'drill', { friend: true });
+    const asking = spawn(state, 'lowballer', 'drill');
+    asking.person.patience = 99;
+    asking.stockUid = a.stockUid;
+    const booked = agree(state, 'ghoster', 'drill', { friend: true });
+    booked.stockUid = a.stockUid;
+    const mb = book(state, booked, 'tomorrow');
+    startMeeting(state, book(state, a).id);
+    state.meeting!.funny = true;
+    meetAct(state, 'hand');
+    expect(a.outcome).toBe('scammed');
+    expect(asking.outcome).toBe('gone');
+    expect(booked.outcome).toBe('gone');
+    expect(mb.state).toBe('done');
+    // Nothing is left open about a thing you do not have.
+    expect(state.threads.some((t) => (t.outcome === 'open' || t.outcome === 'agreed') && t.stockUid !== null && !state.inventory.some((o) => o.uid === t.stockUid))).toBe(false);
+  });
+
   it('once it is sold, anyone else booked for it is cancelled', () => {
     const state = newGame('TWO');
     const a = agree(state, 'lowballer', 'drill', { friend: true });
