@@ -1,3 +1,4 @@
+import { MORE_ITEM_ART } from './items-more.ts';
 import { C } from './palette.ts';
 import { PixelBuf } from './pixel-buf.ts';
 
@@ -130,4 +131,5 @@ export const ITEM_ART: Record<string, () => PixelBuf> = {
   'item.speakers': speakers,
   'item.lamp': lamp,
   'item.chair': chair,
+  ...MORE_ITEM_ART,
 };

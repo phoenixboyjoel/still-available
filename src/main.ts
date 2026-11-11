@@ -4,8 +4,10 @@ import { Batch } from './render/batch.ts';
 import { PixelRenderer } from './render/pixel-renderer.ts';
 import type { Quality } from './render/pixel-renderer.ts';
 import { DeskScreen } from './screens/desk.ts';
-import { act, newGame, optionsFor, spawn } from './sim/game.ts';
+import { act, flip, flipOptions, newGame, optionsFor, setPrice, spawn } from './sim/game.ts';
 import { makeRandomSeedString } from './sim/prng.ts';
+import { worth } from './sim/stock.ts';
+import type { FlipAction } from './sim/types.ts';
 import { Ui } from './ui/ui.ts';
 import type { Input } from './ui/ui.ts';
 
@@ -81,5 +83,10 @@ Object.assign(window, {
     spawn: (archetype: string, item: string) => spawn(state, archetype, item),
     options: (threadId: number) => optionsFor(state, state.threads.find((t) => t.id === threadId)!),
     act: (threadId: number, key: string) => act(state, threadId, key),
+    /** Your stock: game.price(uid, 80), game.flip(uid, 'clean'), game.work(uid) lists what is possible. */
+    price: (uid: number, price: number | null) => setPrice(state, uid, price),
+    flip: (uid: number, action: FlipAction) => flip(state, uid, action),
+    work: (uid: number) => flipOptions(state, state.inventory.find((o) => o.uid === uid)!),
+    worth,
   },
 });

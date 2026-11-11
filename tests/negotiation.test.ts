@@ -17,7 +17,8 @@ function clearPending(state: GameState, t: Thread): void {
 function play(seed: string, archetype: string, keys: string[]): { state: GameState; t: Thread } {
   const state = newGame(seed);
   state.cash = 1000;
-  const t = spawn(state, archetype, itemFor(archetype));
+  // Sellers' things are grimy, so there is always a flaw to point at.
+  const t = spawn(state, archetype, itemFor(archetype), ARCHETYPES[archetype].role === 'seller' ? { dirty: true } : {});
   for (const k of keys) {
     clearPending(state, t);
     if (t.outcome !== 'open') break;

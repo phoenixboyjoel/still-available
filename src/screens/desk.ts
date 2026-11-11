@@ -1,12 +1,14 @@
 import { drawFace } from '../art/faces.ts';
 import { C } from '../art/palette.ts';
 import { ARCHETYPES } from '../content/archetypes.ts';
+import { CONDITION_LABEL, STAT_HINTS, STAT_LABELS } from '../content/flipping.ts';
 import { ITEMS } from '../content/items.ts';
 import { AMBIENT, Batch, FLAT, RELIEF } from '../render/batch.ts';
 import type { PixelRenderer } from '../render/pixel-renderer.ts';
-import { act, clockText, dayOver, nextDay, openThread, optionsFor } from '../sim/game.ts';
-import { DAY_NAMES, TICKS_PER_DAY } from '../sim/types.ts';
-import type { GameState, Outcome, Person, TacticOption, Thread, Tone } from '../sim/types.ts';
+import { act, canMove, clockText, dayOver, flip, flipOptions, moveItem, nextDay, openThread, optionsFor, setPrice, wait } from '../sim/game.ts';
+import { SPACE, describe, guess, interest, quality, sight, spaceUsed } from '../sim/stock.ts';
+import { DAY_NAMES, STAT_IDS, TICKS_PER_DAY } from '../sim/types.ts';
+import type { GameState, ItemState, Outcome, OwnedItem, Person, TacticOption, Thread, Tone } from '../sim/types.ts';
 import { Ui, wrap } from '../ui/ui.ts';
 
 const LEFT = { x: 6, w: 84 };
@@ -21,7 +23,10 @@ const OUTCOME_TAG: Record<Outcome, string> = {
 };
 const TONE_COLOUR: Record<Tone, number> = { plain: C.grey0, good: C.teal0, bad: C.red1, rare: C.navy };
 
-type Page = 'feed' | 'inbox' | 'chat' | 'profile';
+const FEED_ROWS = 4;
+const QUALITY_WORDS = ['BARE', 'OK', 'GOOD', 'GREAT'];
+
+type Page = 'feed' | 'inbox' | 'chat' | 'profile' | 'stock' | 'item';
 interface Compose { thread: number; option: TacticOption; typed: number }
 
 /** The desk: status column, fake browser, portrait monitor, thread tabs. */
@@ -29,6 +34,10 @@ export class DeskScreen {
   private page: Page = 'feed';
   private activeThread: number | null = null;
   private compose: Compose | null = null;
+  private feedPage = 0;
+  private activeItem: number | null = null;
+  /** The price you are about to list each item at, before you commit to it. */
+  private drafts = new Map<number, number>();
   /** How many log lines of each thread the player has seen, and when the next ones land. */
   private shown = new Map<number, number>();
   private revealAt = 0;
@@ -38,7 +47,18 @@ export class DeskScreen {
   constructor(private state: GameState, private ui: Ui, private batch: Batch, private renderer: PixelRenderer) {}
 
   /** For the debug hook and bots. */
-  get view() { return { page: this.page, activeThread: this.activeThread, composing: this.compose !== null }; }
+  get view() { return { page: this.page, activeThread: this.activeThread, activeItem: this.activeItem, composing: this.compose !== null }; }
+
+  private owned(): OwnedItem | null {
+    return this.state.inventory.find((o) => o.uid === this.activeItem) ?? null;
+  }
+
+  /** Everything you can tell about an item, as one paragraph for the notice panel. */
+  private itemHint(g: ItemState, owned: boolean): string {
+    const [lo, hi] = guess(this.state, g, owned);
+    const about = lo === hi ? `Worth $${lo}.` : `Worth about $${lo} to $${hi}.`;
+    return `${describe(this.state, g, owned).join(' ')} ${about} Size ${ITEMS[g.itemId].size}.`;
+  }
 
   private thread(): Thread | null {
     return this.state.threads.find((t) => t.id === this.activeThread) ?? null;
@@ -135,6 +155,10 @@ export class DeskScreen {
 
     ui.lcd(x, 38, w, 26);
     ui.labelCentre(clockText(state.tick), x, w, 44, C.plum1, 2);
+    if (ui.over(x, 38, w, 26) && !dayOver(state)) {
+      ui.hint = 'Click the clock to let an hour go by. Buyers write while you wait.';
+      if (ui.input.clicked) wait(state, 4);
+    }
     const used = Math.min(1, state.tick / TICKS_PER_DAY);
     this.batch.rect(x + 3, 60, w - 6, 2, C.teal1, FLAT);
     this.batch.rect(x + 3, 60, Math.round((w - 6) * used), 2, C.red2, FLAT);
@@ -155,11 +179,22 @@ export class DeskScreen {
     }
 
     ui.lcd(x, 196, w, 68);
-    ui.label('STOCK', x + 4, 200, C.teal0);
-    ui.labelRight(`REP ${state.rep > 0 ? '+' : ''}${state.rep}`, x + w - 4, 200, state.rep < 0 ? C.red1 : C.teal0);
-    if (state.inventory.length === 0) ui.label('nothing', x + 4, 212, C.teal1);
-    state.inventory.slice(-5).forEach((it, i) => ui.label(ITEMS[it.itemId].name.slice(0, 12), x + 4, 212 + i * 10, C.plum1));
-    if (ui.over(x, 196, w, 68)) ui.hint = 'What you own. Buyers message you about it. REP is your seller rating.';
+    ui.label('REP', x + 4, 200, C.teal0);
+    ui.labelRight(`${state.rep > 0 ? '+' : ''}${state.rep}`, x + w - 4, 200, state.rep < 0 ? C.red1 : C.plum1);
+    if (ui.over(x, 198, w, 11)) ui.hint = 'REP is your seller rating. More of it, more buyers. Blocks cost it.';
+    STAT_IDS.forEach((id, i) => {
+      const y = 211 + i * 10;
+      ui.label(STAT_LABELS[id], x + 4, y, C.plum1);
+      for (let k = 0; k < 3; k++) this.batch.rect(x + w - 22 + k * 6, y + 1, 4, 5, k < state.stats[id].level ? C.red2 : C.teal1, FLAT);
+      if (ui.over(x, y - 1, w, 10)) ui.hint = STAT_HINTS[id];
+    });
+    (['shelf', 'trunk'] as const).forEach((where, i) => {
+      const y = 242 + i * 10;
+      const used = spaceUsed(state, where);
+      ui.label(where === 'shelf' ? 'SHELF' : 'TRUNK', x + 4, y, C.teal0);
+      ui.labelRight(`${used}/${SPACE[where]}`, x + w - 4, y, used >= SPACE[where] ? C.red1 : C.plum1);
+      if (ui.over(x, y - 1, w, 10)) ui.hint = 'Room for stock. Small 1, medium 2, large 4. Large things do not fit in the trunk.';
+    });
   }
 
   private drawBrowser(): void {
@@ -169,7 +204,7 @@ export class DeskScreen {
     b.rect(x + 3, 9, w - 6, 13, C.red0);
     ui.label('PALBOOK BAZAAR', x + 6, 12, C.orange);
     ui.lcd(x + 96, 10, w - 102, 11, C.cream);
-    const url = { feed: 'bazaar', inbox: 'inbox', chat: 'inbox/chat', profile: 'people' }[this.page];
+    const url = { feed: 'bazaar', inbox: 'inbox', chat: 'inbox/chat', profile: 'people', stock: 'selling', item: 'selling/item' }[this.page];
     ui.label(`palbook.biz/${url}`, x + 100, 12, C.grey0);
     b.rect(x + 3, 23, w - 6, 208, C.black);
     b.rect(x + 4, 24, w - 8, 206, C.lcd);
@@ -178,6 +213,8 @@ export class DeskScreen {
     if (this.page === 'feed') this.drawFeed();
     else if (this.page === 'inbox') this.drawInbox();
     else if (this.page === 'profile') this.drawProfile();
+    else if (this.page === 'stock') this.drawStock();
+    else if (this.page === 'item') this.drawItem();
     else this.drawChat();
   }
 
@@ -197,25 +234,122 @@ export class DeskScreen {
     const { ui, batch: b, state } = this;
     const x = MID.x + 8, w = MID.w - 16;
     ui.label('TODAY NEAR YOU', x, 27, C.teal0);
-    state.listings.forEach((l, i) => {
+    const pages = Math.max(1, Math.ceil(state.listings.length / FEED_ROWS));
+    this.feedPage = Math.min(this.feedPage, pages - 1);
+    if (pages > 1) {
+      ui.labelRight(`${this.feedPage + 1}/${pages}`, x + w - 34, 27, C.teal1);
+      if (ui.button(x + w - 30, 25, 14, 11, '<', this.feedPage > 0)) this.feedPage -= 1;
+      if (ui.button(x + w - 14, 25, 14, 11, '>', this.feedPage < pages - 1)) this.feedPage += 1;
+    }
+    state.listings.slice(this.feedPage * FEED_ROWS, (this.feedPage + 1) * FEED_ROWS).forEach((l, i) => {
       const y = 37 + i * 48;
       const item = ITEMS[l.itemId];
       ui.panel(x, y, w, 46, C.cream, C.cream, C.teal2);
       ui.lcd(x + 3, y + 3, 38, 38, C.teal2);
       b.sprite(item.art, x + 6, y + 6, RELIEF);
+      if (ui.over(x, y, w, 46)) ui.hint = this.itemHint(l.goods, false);
       ui.label(item.name.toUpperCase(), x + 46, y + 4, l.isPrivate ? C.navy : C.plum1);
+      // What the listing says, unless you can see better.
+      const seen = sight(state, l.goods, false).cond && l.goods.cond !== l.goods.listed;
+      ui.label(seen ? `${CONDITION_LABEL[l.goods.cond]}!` : CONDITION_LABEL[l.goods.listed], x + 126, y + 4, seen ? C.red1 : C.teal1);
       ui.labelRight(`$${l.person.ask}`, x + w - 5, y + 4, C.red1);
       wrap(l.blurb, 31).slice(0, 2).forEach((line, j) => ui.label(line, x + 46, y + 14 + j * 9, C.teal0));
       ui.label(l.isPrivate ? `${l.person.name} - JUST FOR YOU` : l.person.name, x + 46, y + 34, l.isPrivate ? C.navy : C.grey0);
       const th = state.threads.find((t) => t.id === l.threadId);
       const text = th ? (th.outcome === 'open' ? 'OPEN CHAT' : OUTCOME_TAG[th.outcome]) : 'MESSAGE';
-      const hint = th ? 'Go back to this conversation.' : `Size ${item.size}. Ask if it is still available. Costs 15 minutes.`;
+      const hint = th ? 'Go back to this conversation.' : 'Ask if it is still available. Costs 15 minutes.';
       if (ui.button(x + w - 62, y + 30, 58, 13, text, true, hint)) {
         const fresh = !th;
         const thread = openThread(state, l.id);
         if (thread) this.openChat(thread, fresh);
       }
     });
+  }
+
+  private drawStock(): void {
+    const { ui, batch: b, state } = this;
+    const x = MID.x + 8, w = MID.w - 16;
+    ui.label('MY STUFF', x, 27, C.teal0);
+    ui.labelRight('CLICK ONE TO PRICE OR FIX IT', x + w, 27, C.teal1);
+    if (state.inventory.length === 0) ui.labelCentre('Nothing to sell. Buy something first.', MID.x, MID.w, 100, C.teal1);
+    state.inventory.slice(0, 11).forEach((o, i) => {
+      const y = 38 + i * 17;
+      const hot = ui.over(x, y, w, 16);
+      b.rect(x, y, w, 16, C.black);
+      b.rect(x + 1, y + 1, w - 2, 14, hot ? C.yellow : C.cream);
+      const chats = state.threads.filter((t) => t.outcome === 'open' && t.stockUid === o.uid).length;
+      if (chats > 0) b.rect(x + 3, y + 5, 5, 5, C.red2, FLAT);
+      ui.label(ITEMS[o.itemId].name, x + 11, y + 4, C.plum1);
+      ui.label(CONDITION_LABEL[o.cond], x + 88, y + 4, C.teal0);
+      ui.label(o.where === 'trunk' ? 'TRUNK' : o.dirty ? 'DIRTY' : o.defects.length ? 'FAULT' : '', x + 124, y + 4, C.red1);
+      ui.labelRight(o.price === null ? 'NOT LISTED' : `$${o.price}`, x + w - 4, y + 4, o.price === null ? C.grey0 : C.red1);
+      if (hot) {
+        ui.hint = this.itemHint(o, true);
+        if (ui.input.clicked) { this.activeItem = o.uid; this.go('item'); }
+      }
+    });
+  }
+
+  private drawItem(): void {
+    const { ui, batch: b, state } = this;
+    const o = this.owned();
+    const x = MID.x + 8, w = MID.w - 16;
+    if (!o) { this.go('stock'); return; }
+    const item = ITEMS[o.itemId];
+    const [lo, hi] = guess(state, o, true);
+
+    ui.lcd(x, 27, 38, 38, C.teal2);
+    b.sprite(item.art, x + 3, 30, RELIEF);
+    ui.label(item.name.toUpperCase(), x + 44, 28, C.plum1, 2);
+    ui.label(`${CONDITION_LABEL[o.cond]}  SIZE ${item.size}  PAID $${o.paid}`, x + 44, 45, C.teal0);
+    ui.label(lo === hi ? `WORTH $${lo}` : `WORTH ABOUT $${lo}-$${hi}`, x + 44, 55, C.red1);
+    if (ui.over(x + 44, 54, 150, 10)) ui.hint = 'Your guess at what it sells for. It narrows as you learn this kind of thing.';
+    describe(state, o, true).slice(1, 4).forEach((line, i) => ui.label(line, x, 70 + i * 10, C.plum1));
+
+    // --- Listing ---
+    ui.label('YOUR LISTING', x, 102, C.teal1);
+    const listed = o.price !== null;
+    const draft = o.price ?? this.drafts.get(o.uid) ?? Math.max(5, Math.round((lo + hi) / 10) * 5);
+    ui.lcd(x, 112, 64, 20, C.cream);
+    ui.labelCentre(`$${draft}`, x, 64, 116, listed ? C.red1 : C.grey0, 2);
+    [-25, -5, 5, 25].forEach((d, i) => {
+      if (ui.button(x + 68 + i * 28, 114, 26, 16, `${d > 0 ? '+' : ''}${d}`, draft + d >= 1, 'Change the price. Free.')) {
+        if (listed) setPrice(state, o.uid, draft + d);
+        else this.drafts.set(o.uid, draft + d);
+      }
+    });
+    if (!listed) {
+      if (ui.button(x + 182, 114, 56, 16, 'LIST IT', true, 'Put it up for sale at this price. Buyers message you as the day goes on.')) setPrice(state, o.uid, draft);
+    } else if (ui.button(x + 182, 114, 56, 16, 'TAKE DOWN', true, 'Stop selling it for now.')) {
+      this.drafts.set(o.uid, draft);
+      setPrice(state, o.uid, null);
+    }
+    const rate = interest(state, o);
+    const chats = state.threads.filter((t) => t.outcome === 'open' && t.stockUid === o.uid).length;
+    ui.label(`LISTING ${QUALITY_WORDS[quality(o)]}`, x, 137, C.teal0);
+    if (ui.over(x, 136, 90, 10)) ui.hint = 'Clean it, take new photos and rewrite the title. Each one brings more buyers.';
+    if (listed) {
+      const word = rate <= 0 ? 'NONE' : rate < 0.6 ? 'LOW' : rate < 1.5 ? 'SOME' : 'HIGH';
+      ui.label(`INTEREST ${word}`, x + 92, 137, rate < 0.6 ? C.red1 : C.teal0);
+      if (ui.over(x + 92, 136, 90, 10)) ui.hint = 'How many people are likely to message. Price, listing quality and your Rep all count.';
+      if (chats > 0) ui.labelRight(`${chats} ASKING`, x + w, 137, C.red1);
+    }
+
+    // --- Work ---
+    ui.label('WORK ON IT', x, 151, C.teal1);
+    const work = flipOptions(state, o);
+    if (work.length === 0) ui.label('Nothing left to do to it.', x, 164, C.teal0);
+    work.slice(0, 6).forEach((f, i) => {
+      const cost = `${f.ticks * 15} minutes${f.parts ? `, $${f.parts} in parts` : ''}.`;
+      const hint = f.enabled ? `${f.hint} ${cost}` : `Not now: ${f.why}.`;
+      if (ui.button(x + (i % 2) * 120, 161 + Math.floor(i / 2) * 16, 118, 14, f.label, f.enabled, hint)) flip(state, o.uid, f.action);
+    });
+
+    if (ui.button(x, 213, 60, 14, 'BACK')) this.go('stock');
+    const to = o.where === 'shelf' ? 'trunk' : 'shelf';
+    const can = canMove(state, o, to) && !dayOver(state);
+    const moveHint = can ? 'Carry it out to the car, or back in. 15 minutes. You cannot work on things in the trunk.' : 'It does not fit there.';
+    if (ui.button(x + 64, 213, 80, 14, to === 'trunk' ? 'TO TRUNK' : 'TO SHELF', can, moveHint)) moveItem(state, o.uid, to);
   }
 
   private drawInbox(): void {
@@ -361,17 +495,19 @@ export class DeskScreen {
   private drawTabs(): void {
     const { ui, state } = this;
     const y = 238;
-    if (ui.button(MID.x, y, 44, 26, 'FEED', true, 'Listings near you.')) this.go('feed');
+    if (ui.button(MID.x, y, 34, 26, 'FEED', true, 'Listings near you.')) this.go('feed');
+    const selling = state.inventory.filter((o) => o.price !== null).length;
+    if (ui.button(MID.x + 36, y, 38, 26, 'STOCK', true, `What you own. ${selling} of ${state.inventory.length} listed for sale.`)) this.go('stock');
     const unread = state.threads.filter((t) => this.unread(t)).length;
-    if (ui.button(MID.x + 46, y, 48, 26, unread ? `INBOX ${unread}` : 'INBOX', true, 'Every conversation, newest first.')) this.go('inbox');
-    state.threads.slice(-3).forEach((t, i) => {
-      const x = MID.x + 96 + i * 53;
+    if (ui.button(MID.x + 76, y, 50, 26, unread ? `INBOX ${unread}` : 'INBOX', true, 'Every conversation, newest first.')) this.go('inbox');
+    state.threads.slice(-2).forEach((t, i) => {
+      const x = MID.x + 128 + i * 63;
       const active = this.page === 'chat' && this.activeThread === t.id;
-      ui.panel(x, y, 52, 26, active ? C.red2 : C.red0, active ? C.red3 : C.red1, C.plum2);
-      ui.label(t.person.name.slice(0, 7), x + 4, y + 4, C.cream);
-      ui.label(t.outcome === 'open' ? `$${t.person.price}` : OUTCOME_TAG[t.outcome].slice(0, 7), x + 4, y + 15, t.outcome === 'open' ? C.yellow : C.grey1);
-      if (this.unread(t)) this.batch.rect(x + 44, y + 4, 5, 5, C.yellow, FLAT);
-      if (ui.over(x, y, 52, 26)) {
+      ui.panel(x, y, 62, 26, active ? C.red2 : C.red0, active ? C.red3 : C.red1, C.plum2);
+      ui.label(t.person.name.slice(0, 8), x + 4, y + 4, C.cream);
+      ui.label(t.outcome === 'open' ? `$${t.person.price}` : OUTCOME_TAG[t.outcome].slice(0, 8), x + 4, y + 15, t.outcome === 'open' ? C.yellow : C.grey1);
+      if (this.unread(t)) this.batch.rect(x + 54, y + 4, 5, 5, C.yellow, FLAT);
+      if (ui.over(x, y, 62, 26)) {
         ui.hint = `Chat with ${t.person.name}.`;
         if (ui.input.clicked) this.openChat(t);
       }
@@ -379,14 +515,16 @@ export class DeskScreen {
   }
 
   private drawPortrait(): void {
-    const { ui, batch: b } = this;
+    const { ui, batch: b, state } = this;
     const x = RIGHT.x, w = RIGHT.w;
     const t = this.page === 'chat' || this.page === 'profile' ? this.thread() : null;
+    const mine = this.page === 'item' ? this.owned() : null;
     ui.redPanel(x, 6, w, 14);
     ui.labelCentre(t ? t.person.name.toUpperCase() : 'NO SIGNAL', x, w, 10, C.cream);
 
-    // Gauges read in coarse thirds: a feel for it, not the number.
-    const coarse = (f: number): number => Math.round(Math.max(0, Math.min(1, f)) * 3) / 3;
+    // Gauges read coarsely: a feel for it, not the number. Charm sharpens them.
+    const steps = 3 + state.stats.charm.level * 2;
+    const coarse = (f: number): number => Math.round(Math.max(0, Math.min(1, f)) * steps) / steps;
     ui.redPanel(x, 23, w, 84);
     ui.gauge(x + 5, 29, 9, 72, t ? coarse((t.person.mood + 3) / 6) : 0, C.orange);
     ui.gauge(x + w - 14, 29, 9, 72, t ? coarse(t.person.patience / 6) : 0, C.lcd);
@@ -410,11 +548,36 @@ export class DeskScreen {
       ui.label(ITEMS[t.itemId].name.slice(0, 12), x + 42, 116, C.plum1);
       ui.label(`LISTED $${t.person.ask}`, x + 42, 128, C.teal0);
       ui.label(`${t.person.role === 'seller' ? 'ASKS ' : 'OFFERS'} $${t.person.price}`.slice(0, 12), x + 42, 138, C.red1);
+      const stock = state.inventory.find((o) => o.uid === t.stockUid);
+      if (ui.over(x, 110, w, 44)) {
+        if (t.goods && t.outcome === 'open') ui.hint = this.itemHint(t.goods, false);
+        else if (stock) ui.hint = this.itemHint(stock, true);
+      }
+    } else if (mine) {
+      b.sprite(ITEMS[mine.itemId].art, x + 6, 116, RELIEF);
+      ui.label(ITEMS[mine.itemId].name.slice(0, 12), x + 42, 116, C.plum1);
+      ui.label('YOURS', x + 42, 128, C.teal0);
+      ui.label(mine.price === null ? 'NOT LISTED' : `LISTED $${mine.price}`.slice(0, 12), x + 42, 138, C.red1);
     } else ui.labelCentre('pick a listing', x, w, 128, C.teal0);
 
     ui.redPanel(x, 157, w, 107);
     ui.lcd(x + 5, 162, w - 10, 97, C.teal3);
-    const idle = t ? 'Hover a reply to read what you would say.' : 'Rent is due Sunday. Buy low, sell high, and check your inbox.';
-    wrap(ui.hint || idle, 17).slice(0, 9).forEach((l, i) => ui.label(l, x + 9, 167 + i * 10, C.plum1));
+    if (ui.hint) { wrap(ui.hint, 17).slice(0, 9).forEach((l, i) => ui.label(l, x + 9, 167 + i * 10, C.plum1)); return; }
+    // Nothing under the mouse: the notice board. Today's news, newest first.
+    const today = state.news.filter((n) => n.day === state.day).reverse();
+    if (t || today.length === 0) {
+      const nothingUp = state.inventory.length > 0 && state.inventory.every((o) => o.price === null);
+      const idle = t ? 'Hover a reply to read what you would say.'
+        : nothingUp ? 'Nobody knows you are selling. Open STOCK, pick something and list it.'
+          : 'Rent is due Sunday. Buy low, sell high, and check your inbox.';
+      wrap(idle, 17).slice(0, 9).forEach((l, i) => ui.label(l, x + 9, 167 + i * 10, C.plum1));
+      return;
+    }
+    let row = 0;
+    for (const n of today) {
+      const lines = wrap(n.text, 17);
+      if (row + lines.length > 9) break;
+      for (const l of lines) { ui.label(l, x + 9, 167 + row * 10, n === today[0] ? C.plum1 : C.teal0); row += 1; }
+    }
   }
 }

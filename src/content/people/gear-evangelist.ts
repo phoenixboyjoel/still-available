@@ -112,6 +112,8 @@ export const gearEvangelist: ArchetypeDef = {
   ],
   bios: ['Two channels. No shortcuts. Ask me anything, I mean it.', 'Thinning the collection. It is not getting thinner.'],
   scenes: ['audioTech'],
+  // Looked after, described exactly, priced like it.
+  habits: { over: 0.05, under: 0, fake: 0, dirty: 0.05, cond: [0, 1, 4, 3] },
   face: { headphones: true },
   lines: {
     open: [

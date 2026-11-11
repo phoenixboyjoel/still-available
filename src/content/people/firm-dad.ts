@@ -63,6 +63,8 @@ export const firmDad: ArchetypeDef = {
   ],
   bios: ['Retired. If the ad is up its available.', 'Dont ask if its available. Read the ad.'],
   scenes: ['tools', 'home', 'audioTech'],
+  // Honest about condition, if not about the price. Garage dust.
+  habits: { over: 0.1, under: 0.05, fake: 0, dirty: 0.5, cond: [1, 3, 4, 1] },
   face: {},
   lines: {
     open: [

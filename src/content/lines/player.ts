@@ -1,5 +1,5 @@
 // DRAFT — Joel edits. What the player types for each tactic.
-// Slots: {item} {price} (their standing number) {offer} (your number).
+// Slots: {item} {price} (their standing number) {offer} (your number) {issue} (what you can see wrong).
 import type { Role, Tactic } from '../../sim/types.ts';
 
 export const PLAYER_OPEN = ['Hi, is this still available?'];
@@ -12,7 +12,7 @@ export const PLAYER_LINES: Record<Role, Partial<Record<Tactic, string[]>>> = {
     split: ['Meet in the middle at {offer}?', 'Split the difference, {offer}?'],
     firm: ['I am staying at {offer}. That is my number.', '{offer} is what I have. I can wait.'],
     flatter: ['Honestly that is a really clean {item}. You clearly looked after it.', 'Nice {item}. You do not see them in that shape anymore.'],
-    flaw: ['I can see some wear in the photos. Does the price reflect that?', 'That scuff in picture two, is there more like it?'],
+    flaw: ['I can see {issue}. Does the price reflect that?', 'Looking at the photos I can see {issue}. Any room on the price?'],
     sob: ['Money is tight this month, rent is due Sunday. Any chance you could help me out?', 'I am between things right now. Could you do a little better?'],
     stall: ['Let me think about it and get back to you.', 'Give me a bit, I need to check something.'],
     cashNow: ['I can be there in 20 minutes with cash. What is the best you can do?', 'Cash in hand, leaving now. Any room on the price?'],

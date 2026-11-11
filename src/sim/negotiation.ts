@@ -1,9 +1,10 @@
 import { ARCHETYPES, COMBOS, HOT, KIN, RARITY_LABEL, RARITY_LEVEL, RARITY_REAL, SOFT, reactionFor } from '../content/archetypes.ts';
+import { CHARM_RESPECT, DELIVER_TICKS, FLAW_FLOOR_CUT } from '../content/flipping.ts';
 import { ITEMS } from '../content/items.ts';
 import { PLAYER_LINES, TACTIC_LABELS, TANGENT_REPLIES } from '../content/lines/player.ts';
 import type { PRNG } from './prng.ts';
 import { BUYER_TACTICS, SELLER_TACTICS } from './types.ts';
-import type { GameState, LineBucket, Person, Question, ReactTactic, SceneId, Tactic, TacticOption, Tangent, Thread, Tone, TypingStyle } from './types.ts';
+import type { HaggleContext, LineBucket, Person, Question, ReactTactic, SceneId, Tactic, TacticOption, Tangent, Thread, Tone, TypingStyle } from './types.ts';
 
 export const REAL_ONE_HIGH = 70;
 export const REAL_ONE_LOW = 20;
@@ -44,8 +45,9 @@ function curt(text: string): string {
   return m ? m[0] : text;
 }
 
-export function fill(template: string, thread: Thread, offer: number | null): string {
+export function fill(template: string, thread: Thread, offer: number | null, issue = ''): string {
   return template
+    .replaceAll('{issue}', issue)
     .replaceAll('{item}', ITEMS[thread.itemId].name)
     .replaceAll('{price}', `$${thread.person.price}`)
     .replaceAll('{offer}', offer === null ? '' : `$${offer}`)
@@ -76,7 +78,7 @@ export function offerFor(thread: Thread, tactic: Tactic): number | null {
   return null;
 }
 
-const TICKS: Partial<Record<Tactic, number>> = { deliver: 6, stall: 2 };
+const TICKS: Partial<Record<Tactic, number>> = { stall: 2 };
 
 function pendingQuestion(thread: Thread): Question | null {
   if (thread.pending?.kind !== 'question') return null;
@@ -91,8 +93,9 @@ function pendingTangent(thread: Thread): Tangent | null {
 }
 
 /** The reply menu. Deterministic: the line shown is the line that gets sent. */
-export function tacticOptions(thread: Thread, cash: number, scenes: GameState['scenes']): TacticOption[] {
+export function tacticOptions(thread: Thread, ctx: HaggleContext): TacticOption[] {
   const p = thread.person;
+  const { cash, scenes } = ctx;
   const closed = thread.outcome !== 'open' ? 'thread closed' : '';
   const base = { offer: null, enabled: closed === '', why: closed, ticks: 1, wide: true };
 
@@ -121,11 +124,14 @@ export function tacticOptions(thread: Thread, cash: number, scenes: GameState['s
     if (!why && (tactic === 'split' || tactic === 'firm') && thread.lastOffer === null) why = 'name a number first';
     else if (!why && tactic === 'split' && offer !== null && (p.role === 'seller' ? offer >= p.price : offer <= p.price)) why = 'nothing left to split';
     else if (!why && p.role === 'seller' && offer !== null && offer > cash) why = 'not enough cash';
+    else if (!why && p.role === 'seller' && offer !== null && !ctx.room) why = 'no room for it';
+    else if (!why && tactic === 'flaw' && ctx.issue === null) why = 'you cannot see anything wrong with it';
     const bank = PLAYER_LINES[p.role][tactic] ?? ['...'];
-    const line = fill(bank[(thread.log.length + i) % bank.length], thread, offer);
+    const line = fill(bank[(thread.log.length + i) % bank.length], thread, offer, ctx.issue ?? '');
+    const ticks = tactic === 'deliver' ? Math.max(2, DELIVER_TICKS - ctx.hustle) : TICKS[tactic] ?? 1;
     const name = TACTIC_LABELS[p.role][tactic];
     const label = offer !== null && tactic !== 'accept' ? `${name} $${offer}` : name;
-    return { key: tactic, label, offer, enabled: why === '', why, line, ticks: TICKS[tactic] ?? 1, wide: false };
+    return { key: tactic, label, offer, enabled: why === '', why, line, ticks, wide: false };
   });
 }
 
@@ -169,8 +175,10 @@ export function maybeDigress(thread: Thread, rng: PRNG, said: Said[], scale = 1)
  * One exchange: the player's reply, then the other side's reaction.
  * Mutates the thread and its person; cash, stock and rep are the caller's job.
  */
-export function step(thread: Thread, opt: TacticOption, rng: PRNG): StepResult {
+export function step(thread: Thread, opt: TacticOption, rng: PRNG, ctx: HaggleContext): StepResult {
   const p = thread.person;
+  /** Charm: respect you earn comes faster. Respect you lose is unchanged. */
+  const earned = (v: number): number => (v > 0 ? Math.round(v * (1 + CHARM_RESPECT * ctx.charm)) : v);
   const arch = ARCHETYPES[p.archetype];
   const said: Said[] = [{ from: 'you', text: opt.line }];
   const out: StepResult = { ticks: opt.ticks, said, rep: 0, xp: null };
@@ -199,7 +207,7 @@ export function step(thread: Thread, opt: TacticOption, rng: PRNG): StepResult {
   const q = pendingQuestion(thread);
   if (q) {
     const a = q.answers[Number(opt.key.slice(4))];
-    const gain = RARITY_REAL[a.rarity];
+    const gain = earned(RARITY_REAL[a.rarity]);
     p.realOne = clamp(p.realOne + gain, 0, 100);
     if (a.rarity === 'insult') p.mood = clamp(p.mood - 2, -3, 3);
     if (gain > 0) p.mood = clamp(p.mood + 1, -3, 3);
@@ -222,7 +230,7 @@ export function step(thread: Thread, opt: TacticOption, rng: PRNG): StepResult {
     thread.pending = null;
     if (opt.key === 'indulge') {
       p.mood = clamp(p.mood + 1, -3, 3);
-      p.realOne = clamp(p.realOne + 12, 0, 100);
+      p.realOne = clamp(p.realOne + earned(12), 0, 100);
       said.push({ from: 'system', text: `${tan.ticks * 15} minutes later...` });
       said.push({ from: 'them', text: styled(thread, tan.indulge, null) });
       if (tan.scene) out.xp = { scene: tan.scene, amount: 2 };
@@ -285,7 +293,12 @@ export function step(thread: Thread, opt: TacticOption, rng: PRNG): StepResult {
 
   p.mood = clamp(p.mood + r.mood + (hot ? HOT.mood : 0) + (soft ? SOFT.mood : 0) + (combo?.mood ?? 0), -3, 3);
   p.patience += r.patience - (repeat ? 1 : 0) + (hot ? HOT.patience : 0) + (soft ? SOFT.patience : 0);
-  p.realOne = clamp(p.realOne + r.real + rng.int(-2, 2) + (hot ? HOT.real : 0) + (soft ? SOFT.real : 0), 0, 100);
+  p.realOne = clamp(p.realOne + earned(r.real) + rng.int(-2, 2) + (hot ? HOT.real : 0) + (soft ? earned(SOFT.real) : 0), 0, 100);
+  // The first real flaw you name moves their floor: they know you know.
+  if (react === 'flaw' && !thread.used.includes('flaw-cut')) {
+    thread.used.push('flaw-cut');
+    p.limit = roundPrice(p.limit * (1 - FLAW_FLOOR_CUT));
+  }
   thread.lastTactic = react;
   if (opt.offer !== null) thread.lastOffer = opt.offer;
 

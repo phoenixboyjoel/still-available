@@ -4,7 +4,8 @@ import { PixelBuf } from './pixel-buf.ts';
 
 export interface Region { x: number; y: number; w: number; h: number }
 
-export const ATLAS_SIZE = 512;
+// Big enough for every item plus a week of generated faces (64px each, never evicted).
+export const ATLAS_SIZE = 1024;
 /** Palette index that writes pure white, for glyphs and flat fills that get tinted at draw time. */
 export const WHITE = 24;
 export const GLYPH_W = 5;

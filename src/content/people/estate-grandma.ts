@@ -73,6 +73,8 @@ export const estateGrandma: ArchetypeDef = {
   ],
   bios: ['Downsizing. Everything was very loved.', 'Clearing out the house. Please be patient I type with one finger.'],
   scenes: ['home', 'vintage', 'audioTech'],
+  // Does not know what she has: undersells it, never wiped it, never a fake.
+  habits: { over: 0, under: 0.55, fake: 0, dirty: 0.7, cond: [1, 3, 3, 2] },
   face: { old: true, bun: true },
   lines: {
     open: ['Hello dear. Yes it is still here. I was thinking {price}, is that alright?', 'Oh yes. {price}. It was very loved.'],

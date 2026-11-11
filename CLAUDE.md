@@ -2,8 +2,8 @@
 
 Engine: Vite + TypeScript + three.js (no other runtime libraries) - Repo: `C:\PFS\projects\still-available` - Vault note: TODO(joel): no project code or vault note assigned yet
 
-Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build state: step 2 of 7 done
-(the negotiation brain and eight people).
+Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build state: step 3 of 7 done
+(40 items, the feed, selling your own stock, flip actions, three stats, shelf and trunk space).
 
 ## Run
 
@@ -15,7 +15,8 @@ Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Build 
 
 Run `npm run typecheck`, `npm run test` and `npm run validate`, then play the changed feature in the browser.
 `window.game` is the debug hook: `game.state`, `game.click(x, y)` and `game.key(k)` in 480x270 screen
-coordinates, `game.fps`, `game.desk.view`, `game.spawn(archetype, item)`, `game.options(threadId)`.
+coordinates, `game.fps`, `game.desk.view`, `game.spawn(archetype, item)`, `game.options(threadId)`, `game.price(uid, n)`,
+`game.flip(uid, 'clean')`, `game.work(uid)`, `game.worth(item)`.
 Drive it with `game.click(x, y); game.advance(seconds)`: a hidden preview tab pauses
 requestAnimationFrame, so clicks do not land until you advance, and screenshots lag a frame (wait 1s). Wait a second after an edit before driving the page: Vite
 reloads it and wipes the run.
@@ -27,6 +28,9 @@ reloads it and wipes the run.
 - Every random roll goes through `state.rng` (seeded). No `Math.random` in the sim.
 - Numbers live in `src/content`, never in UI code. One file per character in `src/content/people/`
   holds that archetype's numbers and its lines; shared tables are in `archetypes.ts`.
+- The clock only moves through `advance()` in `src/sim/game.ts`; that is also where buyers find your
+  listings. Item maths (worth, what you can see, space, interest) is in `src/sim/stock.ts`; its numbers
+  are in `src/content/flipping.ts`.
 - Adding a character or item: add the file, register it in `archetypes.ts` / `items.ts` (and its
   art in `src/art/items.ts`), then `npm run validate`. Item names are 12 characters at most, answer
   texts 36, and only printable ASCII: the bitmap font has nothing else.

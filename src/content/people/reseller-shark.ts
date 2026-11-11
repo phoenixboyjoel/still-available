@@ -58,6 +58,8 @@ export const resellerShark: ArchetypeDef = {
   ],
   bios: ['buy sell trade. no holds. comps are comps.', 'full time. dont ask my bottom dollar.'],
   scenes: [],
+  // Cleans everything, oversells it, and some of it is not real.
+  habits: { over: 0.45, under: 0, fake: 0.35, dirty: 0.05, cond: [2, 4, 3, 1] },
   face: { shades: true },
   lines: {
     open: ['yes. {price}. priced to comps', 'available. {price}. no holds'],

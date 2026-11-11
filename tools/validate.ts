@@ -4,9 +4,10 @@
  */
 import { ITEM_ART } from '../src/art/items.ts';
 import { ARCHETYPES, BUYER_WEIGHTS, SELLER_WEIGHTS, reactionFor } from '../src/content/archetypes.ts';
+import { DEFECTS, INTEREST, SHELF_SPACE, SIZE_UNITS } from '../src/content/flipping.ts';
 import { ITEMS, STARTER_STOCK } from '../src/content/items.ts';
 import { PLAYER_LINES, TACTIC_LABELS } from '../src/content/lines/player.ts';
-import { BUYER_TACTICS, LINE_BUCKETS, SCENE_IDS, SELLER_TACTICS } from '../src/sim/types.ts';
+import { BUYER_TACTICS, CATEGORIES, LINE_BUCKETS, SCENE_IDS, SELLER_TACTICS } from '../src/sim/types.ts';
 import type { Tactic } from '../src/sim/types.ts';
 
 const errors: string[] = [];
@@ -17,7 +18,7 @@ const err = (m: string): void => { errors.push(m); };
 const MAX_ANSWER = 36;
 /** Longest tactic name that still fits a reply button with a 3-digit price after it. */
 const MAX_LABEL = 9;
-const SLOTS = /\{(?!item\}|price\}|offer\}|kin\})/;
+const SLOTS = /\{(?!item\}|price\}|offer\}|kin\}|issue\})/;
 
 const checkText = (where: string, text: string): void => {
   if (text.trim().length === 0) err(`${where}: empty line`);
@@ -102,7 +103,44 @@ for (const [id, item] of Object.entries(ITEMS)) {
   item.blurbs.forEach((l) => checkText(`item ${id}`, l));
   if (item.name.length > 12) err(`item ${id}: name is over 12 characters and will not fit the item card`);
 }
+for (const id of Object.keys(ITEM_ART)) if (!Object.values(ITEMS).some((i) => i.art === id)) warns.push(`art "${id}" is not used by any item`);
 for (const id of STARTER_STOCK) if (!ITEMS[id]) err(`starter stock names an unknown item "${id}"`);
+
+// Step 3: categories, defects and the numbers that price things.
+for (const cat of CATEGORIES) {
+  const n = Object.values(ITEMS).filter((i) => i.category === cat).length;
+  if (n < 3) err(`category ${cat}: only ${n} items`);
+  const defects = DEFECTS[cat] ?? [];
+  if (defects.length < 2) err(`category ${cat}: needs at least two defects`);
+  if (!defects.some((d) => d.level === 0)) err(`category ${cat}: needs a defect a beginner can fix`);
+  for (const d of defects) {
+    const at = `defect ${d.id}`;
+    checkText(at, d.label);
+    checkText(at, d.short);
+    if (d.short.length > 12) err(`${at}: short name is over 12 characters`);
+    if (d.hit <= 0 || d.hit >= 0.6) err(`${at}: hit ${d.hit} is out of range`);
+    if (d.ticks < 1 || d.ticks > 12) err(`${at}: ${d.ticks} ticks is out of range`);
+    if (d.level < 0 || d.level > 3) err(`${at}: level out of range`);
+    if (d.parts < 0) err(`${at}: negative parts cost`);
+  }
+}
+const defectIds = Object.values(DEFECTS).flat().map((d) => d.id);
+if (new Set(defectIds).size !== defectIds.length) err('duplicate defect id');
+for (const scene of SCENE_IDS) if (!Object.values(ITEMS).some((i) => i.scene === scene)) err(`scene ${scene} has no items`);
+if (!Object.values(ITEMS).some((i) => i.fakeable)) err('no item can be faked');
+for (const [id, a] of Object.entries(ARCHETYPES)) {
+  if (a.role !== 'seller') continue;
+  if (!a.habits) { err(`archetype ${id}: a seller needs listing habits`); continue; }
+  const h = a.habits;
+  for (const k of ['over', 'under', 'fake', 'dirty'] as const) if (h[k] < 0 || h[k] > 1) err(`archetype ${id}: habit ${k} is not a chance`);
+  if (h.cond.reduce((s, v) => s + v, 0) <= 0) err(`archetype ${id}: condition weights are all zero`);
+}
+for (let i = 1; i < INTEREST.curve.length; i++) {
+  if (INTEREST.curve[i][0] <= INTEREST.curve[i - 1][0]) err('interest curve prices must rise');
+  if (INTEREST.curve[i][1] > INTEREST.curve[i - 1][1]) err('interest must not rise with price');
+}
+if (STARTER_STOCK.reduce((n, id) => n + SIZE_UNITS[ITEMS[id]?.size ?? 'S'], 0) > SHELF_SPACE) err('starter stock does not fit on the shelves');
+for (const size of ['S', 'M', 'L'] as const) if (!Object.values(ITEMS).some((i) => i.size === size)) err(`no size ${size} item`);
 if (!Object.values(ITEMS).some((i) => i.size === 'S')) err('no size S item for freebies');
 
 for (const role of ['seller', 'buyer'] as const) {

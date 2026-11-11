@@ -66,8 +66,7 @@ export const RARITY_LEVEL = { common: 0, uncommon: 1, rare: 2, superRare: 3, wro
 /** Who shows up. Weights, not counts. */
 export const SELLER_WEIGHTS: Record<string, number> = { firmDad: 3, gearEvangelist: 2, estateGrandma: 2, resellerShark: 2 };
 export const BUYER_WEIGHTS: Record<string, number> = { lowballer: 4, ghoster: 3, freebieSeeker: 2, scammer: 2 };
-export const FEED_SIZE = 4;
-export const BUYERS_PER_DAY = 2;
+export const FEED_SIZE = 8;
 
 export const FIRST_NAMES = ['Gary', 'Dale', 'Rick', 'Doug', 'Terry', 'Randy', 'Wayne', 'Keith', 'Barb', 'Lorraine', 'Deb', 'Russ', 'Sheila', 'Marv', 'Tina', 'Lou', 'Pat', 'Jo'];
 export const LAST_INITIALS = 'BCDFGHKLMPRSTW';

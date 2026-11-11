@@ -104,21 +104,76 @@ export interface ArchetypeDef {
   bios: string[];
   /** Sellers only: what they tend to have. Empty means anything. */
   scenes: SceneId[];
+  /** Sellers only: how honest and how careful their listings are. */
+  habits?: Habits;
   /** Any deal with them is a loss. Reporting them is the right play. */
   scam?: boolean;
   face: FaceHints;
   lines: Record<LineBucket, string[]>;
 }
 
+export type Category = 'audio' | 'tech' | 'furniture' | 'decor' | 'media' | 'collectible' | 'tool' | 'appliance';
+export const CATEGORIES: Category[] = ['audio', 'tech', 'furniture', 'decor', 'media', 'collectible', 'tool', 'appliance'];
+
+export type Condition = 'rough' | 'fair' | 'good' | 'mint';
+export const CONDITIONS: Condition[] = ['rough', 'fair', 'good', 'mint'];
+
+export type Size = 'S' | 'M' | 'L';
+
 export interface ItemDef {
   id: string;
   name: string;
-  /** What it resells for in fair condition. */
+  /** What a genuine one resells for in good condition, clean, with nothing wrong. */
   value: number;
-  size: 'S' | 'M' | 'L';
+  size: Size;
+  category: Category;
   scene: SceneId;
   art: string;
+  /** Knock-offs of this exist. */
+  fakeable?: boolean;
   blurbs: string[];
+}
+
+/** Something wrong with one particular item. */
+export interface DefectDef {
+  id: string;
+  /** Reads after "it has": "a blown tweeter". */
+  label: string;
+  /** Button text, 12 characters at most. */
+  short: string;
+  /** Share of the value it takes off. */
+  hit: number;
+  /** Repair: ticks, parts cost, and the Scene level you need to attempt it. */
+  ticks: number;
+  parts: number;
+  level: number;
+}
+
+/** One physical item: what the listing claims, and what is true. */
+export interface ItemState {
+  itemId: string;
+  /** The condition the listing claims. */
+  listed: Condition;
+  cond: Condition;
+  defects: string[];
+  dirty: boolean;
+  fake: boolean;
+  /** 0..1, fixed per item: which way your price guess is off. */
+  noise: number;
+}
+
+/** How a seller archetype describes what they have. Chances, 0..1. */
+export interface Habits {
+  /** Lists it one grade better than it is. */
+  over: number;
+  /** Lists it one grade worse than it is: does not know what they have. */
+  under: number;
+  /** Sells knock-offs, when the item has them. */
+  fake: number;
+  /** Has not wiped it down. */
+  dirty: number;
+  /** Weights for the true condition: rough, fair, good, mint. */
+  cond: [number, number, number, number];
 }
 
 export interface Person {
@@ -149,6 +204,7 @@ export interface Person {
 export interface Listing {
   id: number;
   itemId: string;
+  goods: ItemState;
   title: string;
   blurb: string;
   person: Person;
@@ -175,6 +231,8 @@ export interface Thread {
   itemId: string;
   /** Set when the player is selling: which owned item this is about. */
   stockUid: number | null;
+  /** Set when the player is buying: the thing on offer. */
+  goods: ItemState | null;
   person: Person;
   log: Msg[];
   outcome: Outcome;
@@ -187,11 +245,26 @@ export interface Thread {
   used: string[];
 }
 
-export interface OwnedItem {
+export interface OwnedItem extends ItemState {
   uid: number;
-  itemId: string;
   paid: number;
+  /** Your asking price, or null while it is not listed. */
+  price: number | null;
+  /** Listing work done: better photos, a better title. */
+  photos: boolean;
+  title: boolean;
+  where: 'shelf' | 'trunk';
+  /** Buyers who have messaged about it today. */
+  asks: number;
 }
+
+export type StatId = 'charm' | 'eye' | 'hustle';
+export const STAT_IDS: StatId[] = ['charm', 'eye', 'hustle'];
+
+export type FlipAction = 'clean' | 'photos' | 'title' | `fix:${string}`;
+
+/** A line for the desk's notice panel: things that happened outside a chat. */
+export interface News { text: string; tone: Tone; day: number; tick: number }
 
 /** Someone met earlier in the run who will remember you. */
 export interface Contact {
@@ -215,6 +288,8 @@ export interface GameState {
   rent: number;
   rep: number;
   scenes: Record<SceneId, { level: number; xp: number }>;
+  stats: Record<StatId, { level: number; xp: number }>;
+  news: News[];
   inventory: OwnedItem[];
   listings: Listing[];
   threads: Thread[];
@@ -243,3 +318,15 @@ export const TICKS_PER_DAY = 56;
 export const DAY_NAMES = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
 /** Scene XP needed to reach level 1, 2, 3. */
 export const SCENE_XP = [3, 7, 12];
+
+/** What the negotiation needs to know about the player that is not in the thread. */
+export interface HaggleContext {
+  cash: number;
+  scenes: GameState['scenes'];
+  charm: number;
+  hustle: number;
+  /** Something you can actually see wrong with the item, for FLAW. Null if you cannot tell. */
+  issue: string | null;
+  /** False when a purchase would not fit on your shelves or in the trunk. */
+  room: boolean;
+}
