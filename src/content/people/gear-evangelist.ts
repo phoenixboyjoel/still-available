@@ -66,7 +66,7 @@ export const gearEvangelist: ArchetypeDef = {
       ],
       replies: {
         good: 'Correct. Most people never get that far.',
-        great: 'Yes. YES. Nobody says that. I have been saying that for twenty years.',
+        great: "Yes. YES. Nobody says that. I've been saying that for twenty years.",
         wrong: "That's what the guy at the store wants you to think.",
         insult: "Please don't put a subwoofer near these.",
       },

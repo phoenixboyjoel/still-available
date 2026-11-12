@@ -74,7 +74,7 @@ export const resellerShark: ArchetypeDef = {
     block: ['blocked', 'not wasting more time. blocked'],
     callback: ['fine. {price}. last one'],
     hot: ['see this is why i dont do chat', 'no. and now its a no on everything'],
-    soft: ['ok fair. {price}', 'respect. {price} and were done'],
+    soft: ['ok fair. {price}', 'respect. {price}. done'],
     nudge: ['?', 'need an answer. got 2 others in my dms'],
   },
 };

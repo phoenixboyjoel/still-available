@@ -27,7 +27,7 @@ export const estateGrandma: ArchetypeDef = {
   },
   hot: [
     { id: 'hot-lowball', tactic: 'lowball', hint: 'Comment from her daughter: "Mom, STOP letting people talk you down."' },
-    { id: 'hot-flaw', tactic: 'flaw', hint: 'Post: "A man said Harolds chair was junk. I cried in the car."' },
+    { id: 'hot-flaw', tactic: 'flaw', hint: 'Post: "A man said Harold\'s chair was junk. I cried in the car."' },
   ],
   soft: [
     { id: 'soft-flatter', tactic: 'flatter', hint: 'Every listing says "it was very loved".' },
