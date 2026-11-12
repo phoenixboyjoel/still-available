@@ -22,7 +22,7 @@ const ROWS: Record<Category, Row[]> = {
   ],
   tech: [
     ['tv', 'tube tv', 90, 'L', ['Old tube TV. Gamers want these apparently.', 'Works. Weighs as much as a person.']],
-    ['console', 'game console', 110, 'S', ['Old console from the kids room. One controller.', 'Console, powers on, did not test further.'], true],
+    ['console', 'game console', 110, 'S', ['Old console from the kids room. One controller.', "Console, powers on, didn't test further."], true],
     ['laptop', 'laptop', 160, 'S', ['Laptop. Battery lasts about a meeting.', 'Work laptop, wiped. Sticker residue on lid.']],
     ['monitor', 'monitor', 70, 'M', ['Flat monitor with stand. No cable.', 'Second monitor. One corner is a bit warm.']],
     ['synth', 'synth', 150, 'M', ['Keyboard synth from my band days. Most keys work.', 'Synth with stand. Sounds like the 80s.']],
@@ -35,10 +35,10 @@ const ROWS: Record<Category, Row[]> = {
     ['armchair', 'armchair', 130, 'L', ['Reading armchair. The cat liked it too.', 'Big comfy chair. Too big for the new place.']],
   ],
   decor: [
-    ['lamp', 'brass lamp', 60, 'S', ['Solid brass lamp. Heavy. They dont make them like this.', 'Vintage lamp, shade included, bulb not included.']],
+    ['lamp', 'brass lamp', 60, 'S', ["Solid brass lamp. Heavy. They don't make them like this.", 'Vintage lamp, shade included, bulb not included.']],
     ['mirror', 'wall mirror', 55, 'M', ['Wall mirror with gold frame. Makes a room bigger.', 'Mirror. No cracks. Seven years good luck included.']],
     ['rug', 'area rug', 85, 'M', ['Wool rug, rolled up in the garage since the move.', 'Area rug. Pattern hides everything.']],
-    ['clock', 'wall clock', 40, 'S', ['Wall clock. Ticks loud. Keeps okay time.', 'Kitchen clock from my moms house.']],
+    ['clock', 'wall clock', 40, 'S', ['Wall clock. Ticks loud. Keeps okay time.', "Kitchen clock from my mom's house."]],
     ['vase', 'vase', 35, 'S', ['Tall vase. Might be something. Might not.', 'Glazed vase, no chips that I can see.'], true],
   ],
   media: [
@@ -46,10 +46,10 @@ const ROWS: Record<Category, Row[]> = {
     ['comics', 'comic box', 120, 'S', ['Long box of comics. Bagged. Mostly.', 'Comics from when I was a kid. Mom kept them.'], true],
     ['carts', 'game carts', 90, 'S', ['Stack of game cartridges. Blow in them first.', 'Old games, no boxes. Names in marker on a few.'], true],
     ['tapes', 'vhs tapes', 30, 'S', ['Box of VHS. Some taped off TV with the ads.', 'Movies on tape. Be kind, rewind.']],
-    ['books', 'old books', 45, 'S', ['Box of hardcovers. A few are quite old.', 'Books from an estate. Did not look inside.']],
+    ['books', 'old books', 45, 'S', ['Box of hardcovers. A few are quite old.', "Books from an estate. Didn't look inside."]],
   ],
   collectible: [
-    ['camera', 'film camera', 95, 'S', ['Film camera with lens. Shutter sounds right.', 'Dads old camera. Leather case included.']],
+    ['camera', 'film camera', 95, 'S', ['Film camera with lens. Shutter sounds right.', "Dad's old camera. Leather case included."]],
     ['typewriter', 'typewriter', 110, 'M', ['Manual typewriter. Types. Ribbon is dry.', 'Typewriter in its case. The E sticks.']],
     ['robot', 'toy robot', 140, 'S', ['Tin robot. Winds up. Walks in a circle.', 'Old toy robot, had it since I was six.'], true],
     ['neon', 'neon sign', 200, 'M', ['Neon OPEN sign from the shop. Buzzes.', 'Real neon, not LED. Fragile. Pickup only.'], true],
@@ -57,9 +57,9 @@ const ROWS: Record<Category, Row[]> = {
   ],
   tool: [
     ['drill', 'power drill', 70, 'S', ['Drill with two batteries. One holds a charge.', 'Good drill. Case is long gone.']],
-    ['toolbox', 'toolbox', 60, 'M', ['Steel toolbox, full. Did not sort it.', 'Toolbox with whatever is in it. Heavy.']],
+    ['toolbox', 'toolbox', 60, 'M', ["Steel toolbox, full. Didn't sort it.", 'Toolbox with whatever is in it. Heavy.']],
     ['saw', 'table saw', 190, 'L', ['Table saw. Still has all its guards. So do I.', 'Contractor saw. Fence is true. Loud.']],
-    ['ladder', 'ladder', 65, 'L', ['Extension ladder. Aluminum. Goes up.', 'Tall ladder. Paint on it is free.']],
+    ['ladder', 'ladder', 65, 'L', ['Extension ladder. Aluminum. Goes up.', "Tall ladder. Paint on it is free."]],
     ['sockets', 'socket set', 50, 'S', ['Socket set. Missing the 10mm, obviously.', 'Sockets in a case, metric and the other one.']],
   ],
   appliance: [
@@ -79,11 +79,11 @@ const DEARER: Record<2 | 3, Record<Category, Row>> = {
   2: {
     audio: ['tubeamp', 'tube amp', 420, 'M', ['Tube amp. Glows. Takes a minute to warm up, like me.', 'Valve amplifier from my uncle. He was particular.']],
     tech: ['camcorder', 'camcorder', 300, 'S', ['Broadcast camcorder. Shot three weddings on it.', 'Pro video camera with the case and two batteries.']],
-    furniture: ['credenza', 'credenza', 480, 'L', ['Mid century credenza. Teak I am told.', 'Long sideboard with sliding doors. Very heavy.']],
+    furniture: ['credenza', 'credenza', 480, 'L', ["Mid century credenza. Teak I'm told.", 'Long sideboard with sliding doors. Very heavy.']],
     decor: ['chandelier', 'chandelier', 350, 'M', ['Brass chandelier, all the crystals, I counted.', 'Chandelier from the dining room. Bring a ladder.']],
     media: ['signedbook', 'signed book', 320, 'S', ['Signed first printing. Signature is on the title page.', 'Author signed it to someone called Pat. Still.'], true],
-    collectible: ['watch', 'wrist watch', 550, 'S', ['Mechanical watch. Runs. Was my grandfathers.', 'Old wind up watch, keeps time within reason.'], true],
-    tool: ['welder', 'welder', 380, 'M', ['Wire feed welder with the cart. Mask not included.', 'Welder, barely used, the hobby did not take.']],
+    collectible: ['watch', 'wrist watch', 550, 'S', ["Mechanical watch. Runs. Was my grandfather's.", 'Old wind up watch, keeps time within reason.'], true],
+    tool: ['welder', 'welder', 380, 'M', ['Wire feed welder with the cart. Mask not included.', "Welder, barely used, the hobby didn't take."]],
     appliance: ['espresso', 'espresso rig', 450, 'M', ['Cafe espresso machine. One group. Needs plumbing in.', 'Proper espresso machine from the shop that closed.']],
   },
   3: {
@@ -92,8 +92,8 @@ const DEARER: Record<2 | 3, Record<Category, Row>> = {
     furniture: ['lounge', 'lounge chair', 1800, 'L', ['Designer lounge chair. The real one I believe.', 'Leather lounge chair. Ottoman went in the divorce.'], true],
     decor: ['painting', 'oil painting', 1400, 'M', ['Oil painting, signed, hung in the hall for 50 years.', 'Landscape in a gilt frame. Somebody was good.'], true],
     media: ['rarerecord', 'rare record', 950, 'S', ['First pressing. Played twice. I have the receipt.', 'The record collectors keep emailing me about.'], true],
-    collectible: ['guitar', 'old guitar', 2400, 'M', ['Sixties guitar. Original everything except strings.', 'Dads guitar from the band. Case smells of smoke.'], true],
-    tool: ['lathe', 'metal lathe', 1300, 'L', ['Metal lathe with tooling. Three phase. You move it.', 'Machinists lathe from a shop that shut. Cast iron.']],
+    collectible: ['guitar', 'old guitar', 2400, 'M', ['Sixties guitar. Original everything except strings.', "Dad's guitar from the band. Case smells of smoke."], true],
+    tool: ['lathe', 'metal lathe', 1300, 'L', ['Metal lathe with tooling. Three phase. You move it.', "Machinist's lathe from a shop that shut. Cast iron."]],
     appliance: ['range', 'enamel range', 1000, 'L', ['Enamel range from the forties. Everything lights.', 'Cream enamel stove. Restored. Mostly.']],
   },
 };

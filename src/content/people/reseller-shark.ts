@@ -68,7 +68,7 @@ export const resellerShark: ArchetypeDef = {
     open: ['yes. {price}. priced to comps', 'available. {price}. no holds'],
     bad: ['{offer} lol', 'no. thats under my cost'],
     counter: ['{price}. thats the number', 'can do {price}. thats my margin gone'],
-    neutral: ['{price}', 'its {price}. it will sell'],
+    neutral: ['{price}', "its {price}. itll sell"],
     warm: ['ok', 'sure'],
     deal: ['done. cash. 10 min window, i dont wait', 'sold. dont be late'],
     block: ['blocked', 'not wasting more time. blocked'],

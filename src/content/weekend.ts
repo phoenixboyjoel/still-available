@@ -75,7 +75,7 @@ export const JUNK: Record<string, JunkDef> = {
   bag: { name: 'trash bag', weight: 1, shapes: [block(2, 2), block(2, 1)], pulled: 'You sling the bag over the side.' },
   box: { name: 'wet cardboard', weight: 1, shapes: [block(3, 1), block(1, 3), block(2, 2)], pulled: 'The cardboard comes apart in your hands.' },
   pallet: { name: 'pallet', weight: 2, shapes: [block(3, 2), block(2, 3)], pulled: 'You heave the pallet out. It lands loud.' },
-  mattress: { name: 'mattress', weight: 2, shapes: [block(4, 2)], pulled: 'You drag the mattress off. Do not think about it.' },
+  mattress: { name: 'mattress', weight: 2, shapes: [block(4, 2)], pulled: "You drag the mattress off. Don't think about it." },
   tyre: { name: 'tyre', weight: 2, shapes: [block(2, 2)], pulled: 'The tyre rolls off and hits the fence.' },
 };
 /** How often each kind of junk turns up. */
@@ -93,10 +93,10 @@ export const SUNDAY_RULES = {
 export const WEEKEND_NOTES = {
   saturday: 'Saturday. The bins behind the mill are full. Open the MAP to go digging.',
   sunday: 'Sunday. Quiet out there. Work on your stock takes half the time today.',
-  arrive: 'You climb in. It is worse than it looked.',
+  arrive: "You climb in. It's worse than it looked.",
   glass: 'You sweep the glass aside.',
   cut: 'Glass. You cut your hand open.',
-  broke: 'The {item} did not survive the trip out.',
+  broke: "The {item} didn't survive the trip out.",
   // {thing} comes with its article: a lamp, an old guitar, some vhs tapes.
   rescued: 'You pull out {thing}.',
   relic: 'Right at the bottom: something odd. You pocket it.',

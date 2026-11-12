@@ -234,7 +234,7 @@ export class DeskScreen {
       const used = spaceUsed(state, where);
       ui.label(where === 'shelf' ? 'SHELF' : 'TRUNK', x + 4, y, C.teal0);
       ui.labelRight(`${used}/${space(state, where)}`, x + w - 4, y, used >= space(state, where) ? C.red1 : C.plum1);
-      if (ui.over(x, y - 1, w, 10)) ui.hint = 'Room for stock. Small 1, medium 2, large 4. Large things do not fit in the trunk.';
+      if (ui.over(x, y - 1, w, 10)) ui.hint = "Room for stock. Small 1, medium 2, large 4. Large things don't fit in the trunk.";
     });
   }
 
@@ -294,13 +294,13 @@ export class DeskScreen {
     const short = state.rent - state.cash;
     if (due) {
       ui.labelCentre('The landlord is at the door.', MID.x, MID.w, 170, C.plum1);
-      ui.labelCentre(short > 0 ? `You are $${short} short.` : `$${state.rent}, and you have it.`, MID.x, MID.w, 180, short > 0 ? C.red1 : C.teal0);
+      ui.labelCentre(short > 0 ? `You're $${short} short.` : `$${state.rent}, and you have it.`, MID.x, MID.w, 180, short > 0 ? C.red1 : C.teal0);
     } else {
       ui.labelCentre('Open chats go cold overnight.', MID.x, MID.w, 170, C.teal0);
       ui.labelCentre('Anything agreed is booked for 9:00.', MID.x, MID.w, 180, C.teal0);
     }
     const text = !due ? 'SLEEP' : short > 0 ? 'OPEN THE DOOR' : `PAY $${state.rent}`;
-    const hint = !due ? '' : short > 0 ? 'There is nothing left to sell tonight. This is the end of the run.' : 'Hand it over. He has something for tenants who pay.';
+    const hint = !due ? '' : short > 0 ? "There's nothing left to sell tonight. This is the end of the run." : 'Hand it over. He has something for tenants who pay.';
     if (ui.button(MID.x + 77, 194, 100, 18, text, true, hint)) {
       endDay(state);
       this.activeThread = null;
@@ -442,12 +442,12 @@ export class DeskScreen {
     ui.label(t.person.name.slice(0, 9), x + 112, y + 4, C.plum1);
     if (ui.over(x, y, w - 62, 16)) {
       const what = t.person.role === 'seller' ? `Buying ${aThing(t.itemId)} for $${t.dealPrice}.` : `Selling your ${ITEMS[t.itemId].name} for $${t.dealPrice}.`;
-      ui.hint = `${what} ${m.pickup ? 'They come to you.' : 'You go to them.'}${late ? ' You cannot make it in time.' : ''}`;
+      ui.hint = `${what} ${m.pickup ? 'They come to you.' : 'You go to them.'}${late ? " You can't make it in time." : ''}`;
     }
     const block = meetBlock(state, m);
     const far = today && state.zone !== m.zone;
     if (block === '') {
-      const early = state.tick < m.tick ? ` You will wait until ${clockText(m.tick)}.` : '';
+      const early = state.tick < m.tick ? ` You'll wait until ${clockText(m.tick)}.` : '';
       if (ui.button(x + w - 60, y + 1, 58, 14, 'MEET', true, `Go to the door.${early}`)) startMeeting(state, m.id);
     } else if (far && driveBlock(state, m.zone) === '') {
       const mins = travelTicks(state, state.zone, m.zone) * 15;
@@ -532,7 +532,7 @@ export class DeskScreen {
       ui.label(l.isPrivate ? `${l.person.name} - JUST FOR YOU` : l.person.name, x + 46, y + 34, l.isPrivate ? C.navy : C.grey0);
       const th = state.threads.find((t) => t.id === l.threadId);
       const text = th ? (th.outcome === 'open' ? 'OPEN CHAT' : OUTCOME_TAG[th.outcome]) : 'MESSAGE';
-      const hint = th ? 'Go back to this conversation.' : 'Ask if it is still available. Costs 15 minutes.';
+      const hint = th ? 'Go back to this conversation.' : "Ask if it's still available. Costs 15 minutes.";
       if (ui.button(x + w - 62, y + 30, 58, 13, text, true, hint)) {
         const fresh = !th;
         const thread = openThread(state, l.id);
@@ -584,7 +584,7 @@ export class DeskScreen {
       wrap(next ? next.text : 'You have all of it.', 28).slice(0, 2).forEach((line, k) => ui.label(line, x + 4, y + 12 + k * 9, C.teal0));
       if (!next) { ui.labelRight('OWNED', x + w - 8, y + 12, C.red1); return; }
       const why = upgradeBlock(state, u.id);
-      const hint = why === '' ? 'It takes no time and it is yours until the run ends.' : `Not yet: ${why}.`;
+      const hint = why === '' ? "It takes no time and it's yours until the run ends." : `Not yet: ${why}.`;
       if (ui.button(x + w - 60, y + 7, 56, 17, `BUY $${next.price}`, why === '', hint)) buyUpgrade(state, u.id);
     });
   }
@@ -647,8 +647,8 @@ export class DeskScreen {
     if (ui.button(x, 213, 60, 14, 'BACK')) this.go('stock');
     const to = o.where === 'shelf' ? 'trunk' : 'shelf';
     const can = canMove(state, o, to) && !dayOver(state) && state.zone === HOME;
-    const moveHint = can ? 'Carry it out to the car, or back in. 15 minutes. You cannot work on things in the trunk.'
-      : state.zone === HOME ? 'It does not fit there.' : 'You are not at home.';
+    const moveHint = can ? "Carry it out to the car, or back in. 15 minutes. You can't work on things in the trunk."
+      : state.zone === HOME ? "It doesn't fit there." : "You're not at home.";
     if (ui.button(x + 64, 213, 80, 14, to === 'trunk' ? 'TO TRUNK' : 'TO SHELF', can, moveHint)) moveItem(state, o.uid, to);
   }
 
@@ -669,7 +669,7 @@ export class DeskScreen {
       if (t.outcome === 'open' && t.replyBy !== null) ui.label(`BY ${clockText(t.replyBy)}`, x + 160, y + 4, t.replyBy - state.tick <= 2 ? C.red1 : C.teal1);
       ui.labelRight(t.outcome === 'open' ? `$${t.person.price}` : OUTCOME_TAG[t.outcome], x + w - 4, y + 4, t.outcome === 'open' ? C.red1 : C.grey0);
       if (hot) {
-        ui.hint = t.person.role === 'seller' ? `You are buying ${aThing(t.itemId)}.` : `They want your ${ITEMS[t.itemId].name}.`;
+        ui.hint = t.person.role === 'seller' ? `You're buying ${aThing(t.itemId)}.` : `They want your ${ITEMS[t.itemId].name}.`;
         if (ui.input.clicked) this.openChat(t);
       }
     });
@@ -714,7 +714,7 @@ export class DeskScreen {
     if (t.outcome === 'open' && t.replyBy !== null) {
       const urgent = t.replyBy - state.tick <= 2;
       ui.label(`REPLY BY ${clockText(t.replyBy)}`, x + 76, 28, urgent ? C.yellow : C.lcd);
-      if (ui.over(x + 76, 26, 90, 11)) ui.hint = 'Leave them waiting past this and they lose patience. Out of patience, they are gone.';
+      if (ui.over(x + 76, 26, 90, 11)) ui.hint = "Leave them waiting past this and they lose patience. Out of patience, they're gone.";
     } else ui.label(p.role === 'seller' ? 'YOU ARE BUYING' : 'YOU ARE SELLING', x + 76, 28, C.lcd);
     if (ui.button(x + w - 50, 25, 50, 12, 'PROFILE', true, 'Read their page. People tell on themselves.')) { this.go('profile'); return; }
 
@@ -800,10 +800,10 @@ export class DeskScreen {
     }
     if (t.pending?.kind === 'tangent') {
       opts.forEach((o, i) => {
-        const hint = i === 0 ? `Let them talk. Costs ${o.ticks * 15} minutes, earns respect.` : 'Save the time. They will not love it.';
+        const hint = i === 0 ? `Let them talk. Costs ${o.ticks * 15} minutes, earns respect.` : "Save the time. They won't love it.";
         if (ui.button(x + i * 122, 190, 120, 18, o.label, o.enabled, o.enabled ? hint : `Not now: ${o.why}.`)) pick(o);
       });
-      ui.labelCentre('They are off on one.', x, w, 214, C.cream);
+      ui.labelCentre("They're off on one.", x, w, 214, C.cream);
       return;
     }
     opts.forEach((o, i) => {
@@ -867,8 +867,8 @@ export class DeskScreen {
       b.rect(x + 27, 33, 64, 64, C.teal0, AMBIENT);
       for (let i = 0; i < 64; i += 3) b.rect(x + 27, 33 + i, 64, 1, C.teal1, FLAT);
     }
-    if (ui.over(x + 3, 27, 13, 76)) ui.hint = 'MOOD, roughly. Empty means they are done with you.';
-    if (ui.over(x + w - 16, 27, 13, 76)) ui.hint = 'PATIENCE, roughly. Short replies mean it is running out.';
+    if (ui.over(x + 3, 27, 13, 76)) ui.hint = "MOOD, roughly. Empty means they're done with you.";
+    if (ui.over(x + w - 16, 27, 13, 76)) ui.hint = "PATIENCE, roughly. Short replies mean it's running out.";
 
     ui.lcd(x, 110, w, 44, C.lcd);
     if (t) {
@@ -900,9 +900,9 @@ export class DeskScreen {
     const today = state.news.filter((n) => n.day === state.day).reverse();
     if (t || today.length === 0 || this.page === 'dive') {
       const nothingUp = state.inventory.length > 0 && state.inventory.every((o) => o.price === null);
-      const idle = this.page === 'dive' ? (state.dive?.phase === 'pack' ? 'Pick a thing up, then click a spot in the trunk. R turns it.' : 'Click a thing to pull it out. Hover first: what is lying on it makes it cost more.')
+      const idle = this.page === 'dive' ? (state.dive?.phase === 'pack' ? 'Pick a thing up, then click a spot in the trunk. R turns it.' : "Click a thing to pull it out. Hover first: what's lying on it makes it cost more.")
         : this.page === 'meet' ? 'Hover a choice to see what it means.' : t ? 'Hover a reply to read what you would say.'
-        : nothingUp ? 'Nobody knows you are selling. Open STOCK, pick something and list it.'
+        : nothingUp ? "Nobody knows you're selling. Open STOCK, pick something and list it."
           : 'Rent is due Sunday. Buy low, sell high, and check your inbox.';
       wrap(idle, 17).slice(0, 9).forEach((l, i) => ui.label(l, x + 9, 167 + i * 10, C.plum1));
       return;

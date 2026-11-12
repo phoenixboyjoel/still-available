@@ -24,8 +24,8 @@ export const freebieSeeker: ArchetypeDef = {
     deliver: { mood: 2, patience: 0, real: 10, concede: 0.8 },
   },
   hot: [
-    { id: 'hot-firm', tactic: 'firm', hint: 'Review she left: "RUDE. Would not even consider helping a neighbor. 1 star."' },
-    { id: 'hot-sob', tactic: 'sob', hint: 'Post: "Dont tell ME about hard times."' },
+    { id: 'hot-firm', tactic: 'firm', hint: 'Review she left: "RUDE. Wouldn\'t even consider helping a neighbor. 1 star."' },
+    { id: 'hot-sob', tactic: 'sob', hint: 'Post: "Don\'t tell ME about hard times."' },
   ],
   soft: [
     { id: 'soft-deliver', tactic: 'deliver', hint: 'Every comment she leaves ends with "can you deliver?"' },
@@ -36,7 +36,7 @@ export const freebieSeeker: ArchetypeDef = {
   tangents: [
     {
       id: 'free-story',
-      line: 'Its for my sisters kids church fundraiser and also my car is in the shop and also it is my birthday!',
+      line: "It's for my sister's kids' church fundraiser and also my car is in the shop and also it's my birthday!",
       ticks: 2,
       indulge: 'Thank you for understanding!! Not everyone on here has a heart.',
       cut: 'Wow. Ok.',
@@ -44,7 +44,7 @@ export const freebieSeeker: ArchetypeDef = {
   ],
   tangentChance: 0.3,
   moves: [
-    { id: 'free-deliver', when: 'any', chance: 0.5, lines: ['Can you deliver? I am only 40 minutes away!', 'And you would drop it off right?'] },
+    { id: 'free-deliver', when: 'any', chance: 0.5, lines: ["Can you deliver? I'm only 40 minutes away!", 'And you would drop it off right?'] },
     { id: 'free-review', when: 'pushed', chance: 0.3, mood: -1, lines: ['I leave reviews you know.'] },
   ],
   bios: ['Just a mama doing her best!! ISO free or cheap anything.', 'Blessed. Looking for deals. Can you deliver?'],
@@ -52,15 +52,15 @@ export const freebieSeeker: ArchetypeDef = {
   face: { bun: true },
   lines: {
     open: ['Hi! Is the {item} free? I saw it has been listed a while!', 'Would you do {price}? And can you deliver?', 'Is this still available and is it free!'],
-    bad: ['{offer}?! For a USED {item}?', 'Wow. Some people. It is for a CHILD.'],
-    counter: ['Fine I can do {price} but that is my grocery money.', 'Ok {price}. But only if you bring it to me.'],
+    bad: ['{offer}?! For a USED {item}?', "Wow. Some people. It's for a CHILD."],
+    counter: ["Fine I can do {price} but that's my grocery money.", 'Ok {price}. But only if you bring it to me.'],
     neutral: ['I really can only do {price}.', 'It has been listed for days. {price}.'],
-    warm: ['Aww thank you!!', 'You are so sweet!'],
-    deal: ['Yay!! Thank you! God bless!', 'Thank you so much!! I will tell everyone how nice you are!'],
+    warm: ['Aww thank you!!', "You're so sweet!"],
+    deal: ['Yay!! Thank you! God bless!', "Thank you so much!! I'll tell everyone how nice you are!"],
     block: ['Reported for being rude. Blocked.', 'I hope you have the day you deserve.'],
-    callback: ['Wait! {price}! Final offer and I will leave a nice review!'],
-    hot: ['EXCUSE me? I am leaving a review.', 'I have never been spoken to like this on here.'],
-    soft: ['You are an ANGEL. {price} and five stars!', 'Oh my gosh yes! {price}! Thank you!!'],
+    callback: ["Wait! {price}! Final offer and I'll leave a nice review!"],
+    hot: ["EXCUSE me? I'm leaving a review.", "I've never been spoken to like this on here."],
+    soft: ["You're an ANGEL. {price} and five stars!", 'Oh my gosh yes! {price}! Thank you!!'],
     nudge: ['Hello?? I really need this!', 'Are you there? Please!'],
   },
 };

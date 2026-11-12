@@ -170,10 +170,10 @@ function tellDive(dive: Dive, text: string, tone: Tone = 'plain'): void {
 /** Why you cannot go through the bins right now, or '' if you can. */
 export function diveBlock(state: GameState): string {
   if (state.day % 7 !== SATURDAY) return 'the bins are only full on Saturday';
-  if (state.dive) return 'you are already in there';
+  if (state.dive) return "you're already in there";
   if (state.divedOn === state.day) return 'you have been through them today';
-  if (state.meeting) return 'you are in the middle of a meetup';
-  if (state.zone !== DIVE.zone) return 'you are not at the bins';
+  if (state.meeting) return "you're in the middle of a meetup";
+  if (state.zone !== DIVE.zone) return "you're not at the bins";
   if (state.tick + DIVE.ticks > TICKS_PER_DAY) return 'not enough day left';
   return '';
 }
@@ -239,12 +239,12 @@ export function pullInfo(state: GameState, pieceId: number): PullInfo | null {
   const cost = 1 + load(dive, p);
   const eye = state.stats.eye.level;
   let why = '';
-  if (dive.phase !== 'dig') why = 'you are done digging';
+  if (dive.phase !== 'dig') why = "you're done digging";
   else if (p.kind === 'glass' && on.length > 0) why = 'something is lying on it';
   else if (dive.stamina < cost) why = dive.stamina <= 0 ? 'your arms are done' : 'too much on top for what you have left';
   const warns: string[] = [];
   if (raccoonOn(dive, p) && relicSum(state, 'dumpLuck') === 0) warns.push('The raccoon is sitting on it.');
-  if (p.fragile && on.length > 0 && known(state, p)) warns.push('Fragile. It will break if you drag it out from under that.');
+  if (p.fragile && on.length > 0 && known(state, p)) warns.push("Fragile. It'll break if you drag it out from under that.");
   if (eye >= DIVE.eyeWarn && onGlass(dive, p)) warns.push('Something glints underneath it.');
   if (eye >= DIVE.eyeWarn && p.nest && dive.raccoon?.state === 'hidden') warns.push('The bag is moving.');
   return { name: pieceName(state, p), cost, enabled: why === '', why, warns };
@@ -305,8 +305,8 @@ export function pull(state: GameState, pieceId: number): boolean {
 /** Why you cannot scare the raccoon off, or '' if you can. */
 export function shooBlock(state: GameState): string {
   const dive = state.dive;
-  if (!dive || dive.phase !== 'dig') return 'you are not digging';
-  if (dive.raccoon?.state !== 'out') return 'there is nothing to scare off';
+  if (!dive || dive.phase !== 'dig') return "you're not digging";
+  if (dive.raccoon?.state !== 'out') return "there's nothing to scare off";
   if (dive.stamina < 1) return 'your arms are done';
   return '';
 }

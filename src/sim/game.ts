@@ -206,8 +206,8 @@ export function flipOptions(state: GameState, o: OwnedItem): FlipOption[] {
   const out: FlipOption[] = [];
   const add = (action: FlipAction, label: string, ticks: number, parts: number, hint: string, needs = 0): void => {
     let why = '';
-    if (state.zone !== HOME) why = 'you are not at home';
-    else if (o.where === 'trunk') why = 'it is in the trunk. Bring it inside first';
+    if (state.zone !== HOME) why = "you're not at home";
+    else if (o.where === 'trunk') why = "it's in the trunk. Bring it inside first";
     else if (dayOver(state)) why = 'day is over';
     else if (state.tick + cost(ticks) > TICKS_PER_DAY) why = 'not enough day left';
     else if (state.scenes[scene].level < needs) why = `needs ${SCENE_LABELS[scene]} level ${needs}`;
@@ -219,7 +219,7 @@ export function flipOptions(state: GameState, o: OwnedItem): FlipOption[] {
   if (!o.title) add('title', 'NEW TITLE', FLIP_TICKS.title, 0, 'Write a title people actually search for. More people message.');
   for (const id of o.defects) {
     const d = defectDef(o.itemId, id);
-    if (d) add(`fix:${id}`, `FIX ${d.short}`, d.ticks * relicMul(state, 'repairMul'), partsCost(state, o.itemId, d.parts), `Repair ${d.label}. It is worth more with that gone.`, d.level);
+    if (d) add(`fix:${id}`, `FIX ${d.short}`, d.ticks * relicMul(state, 'repairMul'), partsCost(state, o.itemId, d.parts), `Repair ${d.label}. It's worth more with that gone.`, d.level);
   }
   return out;
 }

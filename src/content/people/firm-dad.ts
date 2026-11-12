@@ -85,7 +85,7 @@ export const firmDad: ArchetypeDef = {
     counter: [
       'Ok. For a serious buyer I could do {price}. Thats it.',
       '{kin} says I have to clear the garage so {price}. Final.',
-      'Fine. {price}. But you are getting a steal.',
+      "Fine. {price}. But youre getting a steal.",
     ],
     neutral: ['Price is {price}. Its a good {item}.', 'I dont need to sell it. {price}.', 'Had three other people ask today. {price}.'],
     warm: [
@@ -94,7 +94,7 @@ export const firmDad: ArchetypeDef = {
       'Appreciate that. You seem alright.',
     ],
     deal: ['Ok deal. Cash only. Dont be late.', 'Deal. Bring exact change, I dont have any.', 'Sold. Its going to a good home I can tell.'],
-    block: ['We are done here. Blocked.', 'Lose my number. Reported.', 'I would rather take it to the dump.'],
+    block: ["We are done here. Blocked.", 'Lose my number. Reported.', 'I would rather take it to the dump.'],
     callback: ['Hang on hang on. {price}. Thats as low as I go.', 'Wait. {kin} is on me about the garage. {price} and its yours.'],
     hot: ['Thats it. I TOLD you. Its in the ad in capital letters.', 'You people are all the same. Unbelievable.'],
     soft: ['See, now youre talking my language. {price} for you.', 'Thats what I like to hear. I can work with that. {price}.'],

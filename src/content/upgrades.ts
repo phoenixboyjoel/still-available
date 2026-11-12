@@ -29,7 +29,7 @@ const def = (id: string, name: string, levels: UpgradeLevel[]): UpgradeDef => ({
 export const UPGRADES: Record<string, UpgradeDef> = Object.fromEntries([
   def('coffee', 'Coffee Machine', [
     { price: 200, text: 'Up an hour earlier, every day.', values: { dayTicks: 4 } },
-    { price: 550, text: 'Another hour. You do not blink much.', values: { dayTicks: 4 } },
+    { price: 550, text: "Another hour. You don't blink much.", values: { dayTicks: 4 } },
   ]),
   def('photo', 'Photo Kit', [
     { price: 150, text: 'Listings read two notches better.', values: { qualityAdd: 2 } },
@@ -45,7 +45,7 @@ export const UPGRADES: Record<string, UpgradeDef> = Object.fromEntries([
   ]),
   def('guide', 'Price Guide', [
     { price: 80, text: 'Your price guesses are 40% tighter.', values: { guessMul: 0.6 } },
-    { price: 240, text: 'The collectors edition: half as wide again.', values: { guessMul: 0.5 } },
+    { price: 240, text: "The collector's edition: half as wide again.", values: { guessMul: 0.5 } },
   ]),
   def('bench', 'Workbench', [
     { price: 120, text: 'Repairs take a third less time.', values: { repairMul: 0.67 } },

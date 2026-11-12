@@ -125,7 +125,7 @@ export function tacticOptions(thread: Thread, ctx: HaggleContext): TacticOption[
     else if (!why && tactic === 'split' && offer !== null && (p.role === 'seller' ? offer >= p.price : offer <= p.price)) why = 'nothing left to split';
     else if (!why && p.role === 'seller' && offer !== null && offer > cash) why = 'not enough cash';
     else if (!why && p.role === 'seller' && offer !== null && !ctx.room) why = 'no room for it';
-    else if (!why && tactic === 'flaw' && ctx.issue === null) why = 'you cannot see anything wrong with it';
+    else if (!why && tactic === 'flaw' && ctx.issue === null) why = "you can't see anything wrong with it";
     const bank = PLAYER_LINES[p.role][tactic] ?? ['...'];
     const line = fill(bank[(thread.log.length + i) % bank.length], thread, offer, ctx.issue ?? '');
     const ticks = TICKS[tactic] ?? 1;
@@ -209,7 +209,7 @@ export function step(thread: Thread, opt: TacticOption, rng: PRNG, ctx: HaggleCo
     return null;
   };
   const noteRealOne = (): void => {
-    if (realBefore < REAL_ONE_HIGH && p.realOne >= REAL_ONE_HIGH) said.push({ from: 'system', text: `${p.name} thinks you are a real one.`, tone: 'rare' });
+    if (realBefore < REAL_ONE_HIGH && p.realOne >= REAL_ONE_HIGH) said.push({ from: 'system', text: `${p.name} thinks you're a real one.`, tone: 'rare' });
     if (realBefore > REAL_ONE_LOW && p.realOne <= REAL_ONE_LOW && thread.outcome === 'open') said.push({ from: 'system', text: `${p.name} has you pegged as a tourist.`, tone: 'bad' });
   };
 

@@ -137,7 +137,7 @@ suite('what you can see', () => {
     const state = newGame('EYE');
     const g = plainGoods('robot', { listed: 'good', cond: 'fair', defects: ['coll-crack'], fake: true });
     expect(issues(state, g)).toEqual([]);
-    expect(describe(state, g, false).join(' ')).toContain('cannot tell');
+    expect(describe(state, g, false).join(' ')).toContain("can't tell");
     const blind = guess(state, g, false);
     expect(blind[1]).toBeGreaterThan(worth(g) * 3);
 

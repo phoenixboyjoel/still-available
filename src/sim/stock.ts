@@ -102,11 +102,11 @@ export function describe(state: GameState, g: ItemState, owned: boolean): string
   if (!s.cond) out.push(`Listed as ${CONDITION_LABEL[g.listed]}.`);
   else if (g.cond !== g.listed && !owned) out.push(`Listed ${CONDITION_LABEL[g.listed]}, looks ${CONDITION_LABEL[g.cond]}.`);
   else out.push(`Condition ${CONDITION_LABEL[g.cond]}.`);
-  if (!s.defects) out.push('Defects: cannot tell.');
+  if (!s.defects) out.push("Defects: can't tell.");
   else if (g.defects.length === 0) out.push('Nothing wrong with it.');
   else for (const id of g.defects) out.push(`Has ${defectDef(g.itemId, id)?.label ?? id}.`);
   if (g.dirty) out.push('Filthy.');
-  if (ITEMS[g.itemId].fakeable) out.push(!s.fake ? 'Real? Cannot tell.' : g.fake ? 'A FAKE.' : 'Genuine.');
+  if (ITEMS[g.itemId].fakeable) out.push(!s.fake ? "Real? Can't tell." : g.fake ? 'A FAKE.' : 'Genuine.');
   return out;
 }
 
@@ -122,20 +122,20 @@ export function inspect(state: GameState, g: ItemState): { lines: string[]; wors
   lines.push(g.cond === g.listed ? `${CONDITION_LABEL[g.cond]}, as listed.` : `${CONDITION_LABEL[g.cond]}, not ${CONDITION_LABEL[g.listed]}.`);
   for (const id of g.defects) lines.push(`Has ${defectDef(g.itemId, id)?.label ?? id}.`);
   if (g.dirty) lines.push('Filthy.');
-  if (ITEMS[g.itemId].fakeable) lines.push(seenFake ? 'And it is a FAKE.' : insight >= INSIGHT.fake ? 'Genuine.' : 'Looks real to you.');
+  if (ITEMS[g.itemId].fakeable) lines.push(seenFake ? "And it's a FAKE." : insight >= INSIGHT.fake ? 'Genuine.' : 'Looks real to you.');
   return { lines, worse: down || g.defects.length > 0 || seenFake, worth: worth({ ...g, fake: seenFake }) };
 }
 
 /** What you learn when it is in your hands, compared with what the listing said. */
 export function reveal(g: ItemState): { text: string; good: boolean } | null {
-  if (g.fake) return { text: 'In hand: it is a fake.', good: false };
+  if (g.fake) return { text: "In hand: it's a fake.", good: false };
   const diff = CONDITIONS.indexOf(g.cond) - CONDITIONS.indexOf(g.listed);
   const wrong = g.defects.map((id) => defectDef(g.itemId, id)?.label ?? id);
   if (diff < 0 || wrong.length > 0) {
-    const parts = [diff < 0 ? `it is ${g.cond}, not ${g.listed}` : '', ...wrong].filter((x) => x !== '');
+    const parts = [diff < 0 ? `it's ${g.cond}, not ${g.listed}` : '', ...wrong].filter((x) => x !== '');
     return { text: `In hand: ${parts.join(', ')}.`, good: false };
   }
-  if (diff > 0) return { text: `In hand: it is ${g.cond}. Better than they said.`, good: true };
+  if (diff > 0) return { text: `In hand: it's ${g.cond}. Better than they said.`, good: true };
   return null;
 }
 

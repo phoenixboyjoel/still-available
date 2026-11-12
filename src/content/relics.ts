@@ -51,15 +51,15 @@ const def = (id: string, name: string, rarity: RelicRarity, text: string): Relic
 
 export const RELICS: Record<string, RelicDef> = Object.fromEntries([
   def('sunglasses', 'Cool Sunglasses', 'common', 'Sellers ask 10% less. You look like you know.'),
-  def('thermos', 'Thermos', 'common', 'You are up an hour early. Every day starts at 7:00.'),
+  def('thermos', 'Thermos', 'common', "You're up an hour early. Every day starts at 7:00."),
   def('labelMaker', 'Label Maker', 'common', 'Listings read one notch better. More buyers.'),
   def('gasCard', 'Gas Card', 'common', 'Every drive is 15 minutes shorter.'),
   def('handshake', 'Firm Handshake', 'uncommon', 'People give 20% more ground each time they move.'),
   def('burner', 'Burner Phone', 'uncommon', 'Getting blocked no longer costs you Rep.'),
-  def('toolbox', 'Dads Toolbox', 'uncommon', 'Repairs take half the time.'),
+  def('toolbox', "Dad's Toolbox", 'uncommon', 'Repairs take half the time.'),
   def('hatchback', 'Hatchback', 'rare', 'Twice the trunk, and large things fit in it.'),
-  def('loupe', 'Jewellers Loupe', 'rare', 'You always see true condition and every defect.'),
-  def('raccoon', 'Raccoons Blessing', 'legendary', 'The bins hold better things, and the raccoon never bites.'),
+  def('loupe', "Jeweller's Loupe", 'rare', 'You always see true condition and every defect.'),
+  def('raccoon', "Raccoon's Blessing", 'legendary', 'The bins hold better things, and the raccoon never bites.'),
 ].map((r) => [r.id, r]));
 
 /** How often each rarity is offered. Weights. */

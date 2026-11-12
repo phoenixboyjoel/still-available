@@ -136,7 +136,7 @@ export class DiveView {
       if (isItem) this.hover = hot.goods;
       const what = isItem ? `A ${info.name}. Size ${ITEMS[hot.goods!.itemId].size}.${hot.fragile ? ' Fragile.' : ''}`
         : `${info.name[0].toUpperCase()}${info.name.slice(1)}.${hot.kind === 'item' ? ' Too buried to tell what.' : hot.weight >= 2 ? ' Heavy and loud.' : ''}`;
-      const cost = info.enabled ? `Pull it: ${info.cost} of your strength${info.cost > 1 ? ', with what is on top' : ''}.` : `Not now: ${info.why}.`;
+      const cost = info.enabled ? `Pull it: ${info.cost} of your strength${info.cost > 1 ? ", with what's on top" : ''}.` : `Not now: ${info.why}.`;
       ui.hint = [what, cost, ...info.warns].join(' ');
       if (ui.input.clicked && info.enabled) pull(state, hot.id);
     }
@@ -209,7 +209,7 @@ export class DiveView {
       const ghost = packedCells(held, [mx, my], this.rot).filter(([cx, cy]) => cx >= 0 && cy >= 0 && cx < cols && cy < rows);
       this.edges(ghost, tx, ty, cell, ok ? C.yellow : C.red2, 2);
       this.edges(ghost, tx, ty, cell, ok ? C.yellow : C.red2, 3);
-      ui.hint = ok ? `Put the ${ITEMS[held.goods.itemId].name} here. R or TURN IT turns it.` : 'It does not fit there. Try turning it.';
+      ui.hint = ok ? `Put the ${ITEMS[held.goods.itemId].name} here. R or TURN IT turns it.` : "It doesn't fit there. Try turning it.";
       if (ui.input.clicked && ok) { place(state, held.id, mx, my, this.rot); this.held = null; }
     } else if (inside && !held) {
       const h = at.get(key(mx, my));
@@ -243,7 +243,7 @@ export class DiveView {
     });
 
     const by = ty + rows * 30 + 8;
-    if (ui.button(tx, by, 56, 16, 'TURN IT', held !== null, held ? 'Turn what you are holding a quarter turn. The R key does the same.' : 'Pick something up first.')) this.rot = (this.rot + 1) % 4;
+    if (ui.button(tx, by, 56, 16, 'TURN IT', held !== null, held ? "Turn what you're holding a quarter turn. The R key does the same." : 'Pick something up first.')) this.rot = (this.rot + 1) % 4;
     const inCar = dive.haul.filter((h) => h.at).length;
     const out = dive.haul.length - inCar;
     const hint = `Shut the trunk and go. ${inCar} in the car${out > 0 ? `, ${out} left by the bins for good` : ''}.`;

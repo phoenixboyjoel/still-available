@@ -24,7 +24,7 @@ export function upgradeBlock(state: GameState, id: string): string {
   if (!UPGRADES[id]) return 'no such thing';
   if (!next) return 'you have all of it';
   if (state.phase !== 'play' || state.meeting || state.dive) return 'not now';
-  if (state.zone !== HOME) return 'you are not at home';
+  if (state.zone !== HOME) return "you're not at home";
   if (next.price > state.cash) return `costs $${next.price}`;
   return '';
 }

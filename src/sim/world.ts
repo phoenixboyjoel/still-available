@@ -266,7 +266,7 @@ export function settle(state: GameState, thread: Thread): void {
     remember(state, p, 'blocked');
     if (thread.lastTactic !== null || thread.log.length > 0) {
       const falseReport = thread.log[thread.log.length - 1]?.text.startsWith('False report');
-      if (!falseReport && relicSum(state, 'blockRepFree') > 0) note(state, thread, 'Blocked. They cannot rate a number that no longer exists.', 'plain');
+      if (!falseReport && relicSum(state, 'blockRepFree') > 0) note(state, thread, "Blocked. They can't rate a number that no longer exists.", 'plain');
       else if (!falseReport) { state.rep -= 1; note(state, thread, 'Blocks hurt your seller rating. Rep -1.', 'bad'); }
     }
   }

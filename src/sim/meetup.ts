@@ -76,9 +76,9 @@ export function schedule(state: GameState, threadId: number, key: string): Meetu
 
 /** Why you cannot drive right now, or '' if you can. */
 export function driveBlock(state: GameState, zone: string): string {
-  if (state.meeting) return 'you are in the middle of a meetup';
-  if (state.dive) return 'you are up to your elbows in a dumpster';
-  if (state.zone === zone) return 'you are already here';
+  if (state.meeting) return "you're in the middle of a meetup";
+  if (state.dive) return "you're up to your elbows in a dumpster";
+  if (state.zone === zone) return "you're already here";
   if (state.tick >= TICKS_PER_DAY) return 'day is over';
   return '';
 }
@@ -115,10 +115,10 @@ function unload(state: GameState): void {
 
 /** Why a meetup cannot start right now, or '' if it can. */
 export function meetBlock(state: GameState, m: Meetup): string {
-  if (m.state !== 'set') return 'it is over';
-  if (state.meeting) return 'you are already with someone';
-  if (state.dive) return 'you are up to your elbows in a dumpster';
-  if (m.day !== state.day) return 'that is tomorrow';
+  if (m.state !== 'set') return "it's over";
+  if (state.meeting) return "you're already with someone";
+  if (state.dive) return "you're up to your elbows in a dumpster";
+  if (m.day !== state.day) return "that's tomorrow";
   if (state.zone !== m.zone) return m.pickup ? 'you need to be at home' : `you need to be in ${zoneName(m.zone)}`;
   const t = state.threads.find((x) => x.id === m.threadId);
   if (!t) return 'nobody to meet';
@@ -225,18 +225,18 @@ export function meetOptions(state: GameState): MeetOption[] {
     }
     case 'inspect': {
       const seen = inspect(state, t.goods!);
-      const point = meeting.pointed ? 'you already said it' : seen.worse ? '' : 'it is as described';
+      const point = meeting.pointed ? 'you already said it' : seen.worse ? '' : "it's as described";
       return [
         opt('pay', `PAY $${meeting.price}`, 'Hand over the cash and take it.', afford(meeting.price, t.itemId)),
-        opt('point', 'POINT IT OUT', 'It is not what the listing said. Ask for money off. Some people take that badly.', point),
+        opt('point', 'POINT IT OUT', "It's not what the listing said. Ask for money off. Some people take that badly.", point),
         opt('walk', 'WALK AWAY', 'Leave without it. Nothing lost but the drive.'),
       ];
     }
     case 'cash':
       return [
         opt('hand', meeting.price > 0 ? `TAKE $${meeting.price}` : 'HAND IT OVER', 'Take the money and hand it over.'),
-        opt('refuse', 'REFUSE THE CASH', 'Something is off about the money. If you are wrong, it costs you Rep.', meeting.price > 0 ? '' : 'there is no cash'),
-        opt('walk', 'CALL IT OFF', 'Keep the item. They will not be happy.'),
+        opt('refuse', 'REFUSE THE CASH', "Something is off about the money. If you're wrong, it costs you Rep.", meeting.price > 0 ? '' : "there's no cash"),
+        opt('walk', 'CALL IT OFF', "Keep the item. They won't be happy."),
       ];
     case 'stay':
       return [
@@ -252,7 +252,7 @@ export function meetOptions(state: GameState): MeetOption[] {
       ];
     }
     default:
-      return [opt('leave', meeting.haulHome ? 'DRIVE IT HOME' : 'LEAVE', meeting.haulHome ? 'It is on the roof. Straight home.' : 'Back to the car.')];
+      return [opt('leave', meeting.haulHome ? 'DRIVE IT HOME' : 'LEAVE', meeting.haulHome ? "It's on the roof. Straight home." : 'Back to the car.')];
   }
 }
 
