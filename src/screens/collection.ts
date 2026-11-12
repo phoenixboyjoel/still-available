@@ -2,7 +2,11 @@ import { C } from '../art/palette.ts';
 import { collectionCounts } from '../collection.ts';
 import type { CollectionLog } from '../collection.ts';
 import { ARCHETYPES } from '../content/archetypes.ts';
+import { drawFace } from '../art/faces.ts';
 import { ITEMS } from '../content/items.ts';
+import { TACTIC_LABELS } from '../content/lines/player.ts';
+import { REGULARS, regularFace, regularLook } from '../content/regulars.ts';
+import { ZONES } from '../content/town.ts';
 import { RELICS } from '../content/relics.ts';
 import { RENT } from '../content/run.ts';
 import { UPGRADES } from '../content/upgrades.ts';
@@ -15,6 +19,7 @@ const CELL = 33;
 
 /** The collection log, drawn: every item, person and relic there is, with the ones you have met filled in. */
 export class CollectionScreen {
+  private page: 'things' | 'people' = 'things';
   constructor(private ui: Ui, private b: Batch, private log: () => CollectionLog, private back: () => void) {}
 
   update(_dt: number): void {
@@ -29,7 +34,14 @@ export class CollectionScreen {
     b.rect(3, 3, 474, 264, C.lcd);
 
     ui.label('COLLECTION', 9, 9, C.red1);
-    ui.label(`THINGS ${n.items.have}/${n.items.of}`, 96, 9, C.plum1);
+    ui.label(this.page === 'things' ? `THINGS ${n.items.have}/${n.items.of}` : `PEOPLE ${n.regulars.have}/${n.regulars.of}`, 96, 9, C.plum1);
+    const other = this.page === 'things' ? `PEOPLE ${n.regulars.have}/${n.regulars.of}` : `THINGS ${n.items.have}/${n.items.of}`;
+    if (ui.button(300, 6, 118, 14, other, true, this.page === 'things' ? 'Everyone you have met, and what you know about them.' : 'Back to the things, relics and records.')) this.page = this.page === 'things' ? 'people' : 'things';
+    if (this.page === 'people') {
+      if (ui.button(424, 6, 47, 14, 'BACK') || ui.input.keys.includes('Escape')) { this.back(); return; }
+      this.drawPeople(log);
+      return;
+    }
     if (ui.button(424, 6, 47, 14, 'BACK')) { this.back(); return; }
     if (ui.input.keys.includes('Escape')) { this.back(); return; }
 
@@ -51,7 +63,7 @@ export class CollectionScreen {
 
     // The people.
     const top = 160;
-    ui.label(`PEOPLE ${n.people.have}/${n.people.of}`, 9, top, C.red1);
+    ui.label(`TYPES ${n.people.have}/${n.people.of}`, 9, top, C.red1);
     Object.values(ARCHETYPES).forEach((a, i) => {
       const y = top + 12 + i * 10;
       const p = log.people[a.id];
@@ -93,5 +105,41 @@ export class CollectionScreen {
     });
 
     ui.labelCentre(ui.hint ? ui.hint.slice(0, 78) : 'HOVER ANYTHING TO READ ABOUT IT', 0, 480, 258, C.plum1);
+  }
+
+  /** The cast: forty-eight names, and under them what you know about whoever the mouse is on. */
+  private drawPeople(log: CollectionLog): void {
+    const { ui, b } = this;
+    const cast = Object.values(REGULARS);
+    let shown = cast.find((r) => log.regulars[r.id]) ?? null;
+    cast.forEach((r, i) => {
+      const x = 9 + Math.floor(i / 12) * 116, y = 26 + (i % 12) * 11;
+      const k = log.regulars[r.id];
+      const hot = ui.over(x, y - 1, 114, 11);
+      if (hot) { b.rect(x - 2, y - 2, 114, 11, C.yellow, FLAT); if (k) shown = r; }
+      ui.label(k ? r.name.toUpperCase() : '???', x, y, k ? C.plum1 : C.teal1);
+      // Two pips: what they hate and what they love, filled once you have seen it.
+      if (k) { b.rect(x + 96, y + 1, 5, 5, k.hates ? C.red2 : C.teal1, FLAT); b.rect(x + 103, y + 1, 5, 5, k.loves ? C.yellow : C.teal1, FLAT); }
+      if (hot && !k) ui.hint = 'Someone you have not met yet.';
+    });
+    b.rect(9, 162, 462, 1, C.teal0, FLAT);
+    if (!shown) { ui.labelCentre('NOBODY YET. GO AND MEET SOME PEOPLE.', 0, 480, 200, C.teal0); return; }
+    const r: (typeof cast)[number] = shown;
+    const k = log.regulars[r.id];
+    const a = ARCHETYPES[r.archetype];
+    const face = `face:${regularFace(r.id)}`;
+    if (!b.atlas.has(face)) b.atlas.add(face, drawFace(regularFace(r.id), { ...a.face, ...regularLook(r.id) }));
+    b.rect(9, 168, 66, 66, C.black);
+    b.sprite(face, 10, 169, RELIEF);
+    ui.label(r.name.toUpperCase(), 84, 168, C.red1, 2);
+    ui.labelRight(`${a.label.toUpperCase()}  -  ${ZONES.find((z) => z.id === r.zone)?.name ?? ''}`, 471, 172, C.teal0);
+    ui.label(`"${r.bio}"`.slice(0, 62), 84, 188, C.plum1);
+    const say = (t: string): string => TACTIC_LABELS[a.role][t as keyof (typeof TACTIC_LABELS)['seller']];
+    ui.label(`${a.role === 'seller' ? 'SELLS' : 'WANTS'}: ${r.cats.length ? r.cats.join(', ').toUpperCase() : 'ANYTHING'}`, 84, 202, C.teal0);
+    ui.label(`HATES: ${k.hates ? say(r.hates) : '?'}`, 84, 214, k.hates ? C.red1 : C.teal1);
+    ui.label(`LOVES: ${k.loves ? say(r.loves) : '?'}`, 200, 214, k.loves ? C.red1 : C.teal1);
+    ui.label([k.dealt ? 'YOU HAVE DONE A DEAL.' : '', k.blocked ? 'THEY HAVE BLOCKED YOU BEFORE.' : ''].filter((t) => t !== '').join('  ') || 'NO DEAL YET.', 84, 226, C.teal0);
+    if (!ui.hint) ui.hint = 'Red pip: you know what they hate. Yellow pip: you know what they love.';
+    ui.labelCentre(ui.hint.slice(0, 78), 0, 480, 258, C.plum1);
   }
 }

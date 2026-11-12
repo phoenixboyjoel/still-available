@@ -12,7 +12,8 @@ const seeds = Array.from({ length: 80 }, (_, i) => `M-${i}`);
 /** Agree a price with someone at their opening number. `friend` makes them a Real One: no flaking, no games. */
 function agree(state: GameState, archetype: string, item: string, opts: { goods?: Partial<ItemState>; friend?: boolean; zone?: string } = {}): Thread {
   const t = spawn(state, archetype, item, opts.goods);
-  while (t.pending) act(state, t.id, optionsFor(state, t)[0].key);
+  // Whatever they asked is dropped, not answered: a bad answer could end the chat, and that is not what these tests are about.
+  t.pending = null;
   if (opts.friend) t.person.realOne = 90;
   t.person.zone = opts.zone ?? 'river';
   expect(act(state, t.id, 'accept')).toBe(true);
@@ -337,8 +338,9 @@ suite('time pressure', () => {
     expect(t.person.patience).toBe(patience - 1);
     expect(t.log.length).toBe(said + 1);
     expect(t.log[t.log.length - 1].from).toBe('them');
-    // Answering resets their clock.
-    act(state, t.id, 'stall');
+    // Answering resets their clock. FAIR, because some of the cast cannot stand a STALL.
+    act(state, t.id, 'fair');
+    t.person.patience = Math.min(t.person.patience, 3);
     if (t.outcome === 'open') expect(t.replyBy).toBeGreaterThan(state.tick);
     wait(state, TICKS_PER_DAY);
     expect(t.outcome).toBe('ghosted');

@@ -1,6 +1,7 @@
 import { ARCHETYPES, FEED_SIZE, SELLER_WEIGHTS } from '../content/archetypes.ts';
 import { FLIP_TICKS, HUSTLE_SAVING, STAT_XP } from '../content/flipping.ts';
 import { DEFAULT_KIT, KITS } from '../content/kits.ts';
+import { REGULARS } from '../content/regulars.ts';
 import { ITEMS, SCENE_LABELS } from '../content/items.ts';
 import { LANDLORD_NAME, LANDLORD_TEXTS } from '../content/lines/landlord.ts';
 import { PLAYER_OPEN } from '../content/lines/player.ts';
@@ -16,7 +17,7 @@ import { claimedWorth, defectDef, feedTiers, fitsIn, issues, partsCost, plainGoo
 import { SCENE_XP, TICKS_PER_DAY } from './types.ts';
 import type { Contact, FlipAction, GameState, Habits, HaggleContext, ItemDef, ItemState, Listing, OwnedItem, SceneId, StatId, TacticOption, Thread } from './types.ts';
 import {
-  advance, awaitReply, gainScene, gainStat, inquire, missMeetup, newLedger, newThread, news, own, rollPerson, say, settle, weighted,
+  advance, awaitReply, gainScene, gainStat, inquire, missMeetup, newLedger, newThread, news, own, pickRegular, rollPerson, say, settle, weighted,
 } from './world.ts';
 
 /** Commands for the desk: the feed, chats and your own stock. Town commands are in meetup.ts. */
@@ -31,9 +32,12 @@ function rollFeed(state: GameState): void {
   const tiers = feedTiers(state);
   const add = (archetypeId: string, known?: Contact): void => {
     const a = ARCHETYPES[archetypeId];
-    // No roll in a junk-only week, so week one deals exactly as it did before there were tiers.
+    // One of the cast, selling the kinds of thing they always sell. A tip comes from whoever sent it.
+    const regular = known ? (known.regular ? REGULARS[known.regular] ?? null : null) : pickRegular(state, archetypeId);
+    const sells = (i: ItemDef): boolean => (regular && regular.cats.length > 0 ? regular.cats.includes(i.category) : a.scenes.length === 0 || a.scenes.includes(i.scene));
+    // No tier roll in a junk-only week.
     let tier = tiers[1] + tiers[2] > 0 ? rng.weightedIndex(tiers) + 1 : 1;
-    const has = (t: number): ItemDef[] => Object.values(ITEMS).filter((i) => i.tier === t && !taken.has(i.id) && (a.scenes.length === 0 || a.scenes.includes(i.scene)));
+    const has = (t: number): ItemDef[] => Object.values(ITEMS).filter((i) => i.tier === t && !taken.has(i.id) && sells(i));
     // This person may have nothing that dear left to sell: they list the next thing down.
     let pool = has(tier);
     while (pool.length === 0 && tier > 1) pool = has(--tier);
@@ -41,7 +45,7 @@ function rollFeed(state: GameState): void {
     const item = rng.pick(pool);
     taken.add(item.id);
     const goods = rollGoods(rng, item.id, a.habits ?? PLAIN_HABITS);
-    const person = rollPerson(rng, archetypeId, claimedWorth(goods) * relicMul(state, 'buyMul'), undefined, known);
+    const person = rollPerson(rng, archetypeId, claimedWorth(goods) * relicMul(state, 'buyMul'), undefined, known, regular);
     if (known) {
       // They already rate you, and they are offering it to you first.
       person.realOne = 75;

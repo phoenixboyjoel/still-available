@@ -4,6 +4,8 @@ import { ARCHETYPES } from '../content/archetypes.ts';
 import { CONDITION_LABEL, STAT_HINTS, STAT_LABELS } from '../content/flipping.ts';
 import { ITEMS } from '../content/items.ts';
 import { LANDLORD_NAME, LANDLORD_NOTES } from '../content/lines/landlord.ts';
+import { TACTIC_LABELS } from '../content/lines/player.ts';
+import { REGULARS, regularLook } from '../content/regulars.ts';
 import { RARITY_NAMES, RELICS } from '../content/relics.ts';
 import { RELIC_SLOTS, RENT } from '../content/run.ts';
 import { HOME, ROADS, ZONES } from '../content/town.ts';
@@ -66,7 +68,11 @@ export class DeskScreen {
      * `morning`: a new day has started, a good moment to save. `ended`: the run just finished. `over`: the player
      * has read the result. `quit`: the player is leaving a run that is still going; `quitNote` says what that keeps.
      */
-    private hooks: { morning: () => void; ended: () => void; over: () => void; quit: () => void; quitNote: () => string },
+    private hooks: {
+      morning: () => void; ended: () => void; over: () => void; quit: () => void; quitNote: () => string;
+      /** What this save file has learned about one of the cast, from any run. */
+      knows: (regular: string) => { hates: boolean; loves: boolean } | null;
+    },
     private feel: Feel,
   ) {
     this.diveView = new DiveView(ui, batch);
@@ -96,7 +102,7 @@ export class DeskScreen {
 
   private faceSprite(p: Person): string {
     const name = `face:${p.face}`;
-    if (!this.batch.atlas.has(name)) this.batch.atlas.add(name, drawFace(p.face, ARCHETYPES[p.archetype].face));
+    if (!this.batch.atlas.has(name)) this.batch.atlas.add(name, drawFace(p.face, { ...ARCHETYPES[p.archetype].face, ...regularLook(p.regular) }));
     return name;
   }
 
@@ -735,6 +741,16 @@ export class DeskScreen {
     for (const h of hints) {
       wrap(h, 38).forEach((l) => { ui.label(l, x, y, C.plum1); y += 10; });
       y += 3;
+    }
+    // What you have learned about this person, in this run or any other. It is yours to keep.
+    const cast = p.regular ? REGULARS[p.regular] : null;
+    if (cast) {
+      const k = this.hooks.knows(cast.id);
+      const say = (t: string): string => TACTIC_LABELS[p.role][t as keyof (typeof TACTIC_LABELS)['seller']];
+      const notes = [k?.hates ? `Hates ${say(cast.hates)}.` : '', k?.loves ? `Loves ${say(cast.loves)}.` : ''].filter((n) => n !== '');
+      y = Math.min(y, 190);
+      ui.label('YOUR NOTES', x, y, C.red1);
+      ui.label(notes.length ? notes.join('  ') : 'Nothing yet. What you learn, you keep.', x, y + 10, notes.length ? C.red0 : C.teal0);
     }
     if (ui.button(MID.x + 87, 212, 80, 14, 'BACK TO CHAT')) this.go('chat');
   }

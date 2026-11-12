@@ -4,12 +4,14 @@ import { ITEMS, SCENE_LABELS } from '../content/items.ts';
 import { MEET_NOTES } from '../content/lines/meetup.ts';
 import { HOME, MEET, ZONES } from '../content/town.ts';
 import { REAL_ONE_HIGH, nudgeLine, openingLine, roundPrice } from './negotiation.ts';
+import { HATE_HINTS, LOVE_HINTS, REGULARS, regularFace } from '../content/regulars.ts';
+import type { RegularDef } from '../content/regulars.ts';
 import { relicSum } from './relics.ts';
 import type { Said } from './negotiation.ts';
 import type { PRNG } from './prng.ts';
 import { aThing, fitsIn, interest, plainGoods, reveal, roomFor, worth } from './stock.ts';
 import { SCENE_XP, TICKS_PER_DAY } from './types.ts';
-import type { Contact, GameState, ItemState, Ledger, Meetup, OwnedItem, Person, SceneId, StatId, Thread, Tone } from './types.ts';
+import type { Category, Contact, GameState, ItemState, Ledger, Meetup, OwnedItem, Person, SceneId, StatId, Thread, Tone } from './types.ts';
 
 /**
  * The plumbing every command shares: the clock, the people, the log, and what happens to cash and
@@ -33,7 +35,7 @@ export function newLedger(cash: number): Ledger {
  * from, so pricing something over its worth does not raise what they will pay.
  * `known` reuses the identity of someone met earlier in the run.
  */
-export function rollPerson(rng: PRNG, archetypeId: string, listPrice: number, base = listPrice, known?: Contact): Person {
+export function rollPerson(rng: PRNG, archetypeId: string, listPrice: number, base = listPrice, known?: Contact, regular?: RegularDef | null): Person {
   const a = ARCHETYPES[archetypeId];
   const seller = a.role === 'seller';
   const from = seller || a.scam ? listPrice : base;
@@ -42,25 +44,42 @@ export function rollPerson(rng: PRNG, archetypeId: string, listPrice: number, ba
   // What else is on their profile is always junk; it also keeps week one dealing as it did before tiers.
   const others = rng.shuffle(Object.values(ITEMS).filter((i) => i.tier === 1).map((i) => i.name)).slice(0, 3);
   return {
-    name: known?.name ?? `${rng.pick(a.names ?? FIRST_NAMES)} ${rng.pick([...LAST_INITIALS])}.`,
+    name: regular?.name ?? known?.name ?? `${rng.pick(a.names ?? FIRST_NAMES)} ${rng.pick([...LAST_INITIALS])}.`,
     archetype: archetypeId,
     role: a.role,
-    style: known?.style ?? rng.pick(a.styles),
-    face: known?.face ?? rng.nextUint(),
+    style: regular?.style ?? known?.style ?? rng.pick(a.styles),
+    face: regular ? regularFace(regular.id) : known?.face ?? rng.nextUint(),
     mood: rng.int(a.startMood[0], a.startMood[1]),
     patience: rng.int(a.patience[0], a.patience[1]),
     realOne: rng.int(a.startReal[0], a.startReal[1]),
     limit: roundPrice((seller ? ask : from) * rng.range(a.limitPct[0], a.limitPct[1])),
     price: open,
     ask,
-    hot: rng.pick(a.hot),
-    soft: rng.pick(a.soft),
-    bio: rng.pick(a.bios),
+    // One of the cast hates and loves what they always have. A passer-by rolls it from their type.
+    hot: regular ? { id: `hot-${regular.hates}`, tactic: regular.hates, hint: HATE_HINTS[regular.hates] ?? '' } : rng.pick(a.hot),
+    soft: regular ? { id: `soft-${regular.loves}`, tactic: regular.loves, hint: LOVE_HINTS[regular.loves] ?? '' } : rng.pick(a.soft),
+    bio: regular?.bio ?? rng.pick(a.bios),
     joined: rng.int(2009, 2025),
     stars: a.scam ? 0 : rng.int(2, 5),
     alsoSelling: a.scam ? [] : others,
-    zone: rng.pick(ZONES).id,
+    zone: regular?.zone ?? rng.pick(ZONES).id,
+    regular: regular?.id,
   };
+}
+
+/**
+ * Which of the cast turns up. Nobody appears twice at once, a person who blocked you is gone for
+ * the run, and so is a scam account you reported. `likes` leans toward people who want that kind
+ * of thing. Null when everyone of that type is busy: then a passer-by is rolled instead.
+ */
+export function pickRegular(state: GameState, archetypeId: string, likes?: Category): RegularDef | null {
+  const busy = new Set<string>();
+  for (const l of state.listings) if (l.person.regular) busy.add(l.person.regular);
+  for (const t of state.threads) if (t.person.regular && (t.outcome === 'open' || t.outcome === 'agreed' || t.outcome === 'reported')) busy.add(t.person.regular);
+  for (const c of state.contacts) if (c.regular && c.standing === 'blocked') busy.add(c.regular);
+  const pool = Object.values(REGULARS).filter((r) => r.archetype === archetypeId && !busy.has(r.id));
+  if (pool.length === 0) return null;
+  return pool[state.rng.weightedIndex(pool.map((r) => (likes && r.cats.includes(likes) ? 3 : 1)))];
 }
 
 export function newThread(state: GameState, itemId: string, person: Person, stockUid: number | null, goods: ItemState | null): Thread {
@@ -124,8 +143,12 @@ export function awaitReply(state: GameState, thread: Thread): void {
 /** A buyer messages you about one of your listings. */
 export function inquire(state: GameState, o: OwnedItem, archetypeId: string): Thread {
   const sticker = o.price ?? worth(o);
-  const base = Math.min(sticker, Math.round(worth(o) * INTEREST.buyerCeiling));
-  const person = rollPerson(state.rng, archetypeId, sticker, base);
+  // Who writes in leans toward people who want this kind of thing, and they will pay more for it.
+  const category = ITEMS[o.itemId].category;
+  const regular = pickRegular(state, archetypeId, category);
+  const keen = regular?.cats.includes(category) ? INTEREST.likesPay : 1;
+  const base = Math.min(sticker, Math.round(worth(o) * INTEREST.buyerCeiling * keen));
+  const person = rollPerson(state.rng, archetypeId, sticker, base, undefined, regular);
   const thread = newThread(state, o.itemId, person, o.uid, null);
   say(state, thread, { from: 'them', text: openingLine(thread, state.rng) });
   awaitReply(state, thread);
@@ -196,7 +219,7 @@ export function advance(state: GameState, ticks: number): void {
 function remember(state: GameState, p: Person, standing: Contact['standing']): void {
   const existing = state.contacts.find((c) => c.name === p.name && c.face === p.face);
   if (existing) { existing.standing = standing; return; }
-  state.contacts.push({ name: p.name, archetype: p.archetype, face: p.face, style: p.style, standing, tipped: false });
+  state.contacts.push({ name: p.name, archetype: p.archetype, face: p.face, style: p.style, standing, tipped: false, regular: p.regular });
 }
 
 /**

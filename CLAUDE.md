@@ -13,12 +13,11 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   FULL TUBE (`high`: dither everywhere, bloom, grain, scanlines). They are the `LOOKS` table in `pixel-renderer.ts`.
   F4 turns sound off and on (remembered).
 - `npm run test` — sim tests. `npm run validate` — content gate. `npm run typecheck`. `npm run build`.
-- `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (76.1% on 2026-11-11, after week one's rent was eased to $300).
+- `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (72.2% on 2026-11-11, with the cast of regulars in).
   Rerun it after changing any number in `src/content`; `npm run sim -- 200` is quicker.
 - `npm run sim -- full` — 300 whole runs each for two bots, a careful first-timer and one that knows the game,
   with a table week by week. A line starting `STALLED` means a bot found nothing that moved the clock: a bug.
-  On 2026-11-11, 500 runs: the knows-the-game bot wins 36.8% and pays each week 84 to 93% of the time; the
-  first-timer wins 0.8% and its median run pays two weeks. Rerun after changing rent, tiers or upgrades.
+  On 2026-11-11, 500 runs: the knows-the-game bot wins 28.4% and the first-timer 0.4%.
 - `npm run sim -- rent 0.87` — suggests a rent curve: each week set so that share of the knows-the-game runs
   still alive can pay. It prints the line for `src/content/run.ts` and writes nothing.
 - With no `?seed=` the game opens on the title: pick one of three save files, then that file's menu (CONTINUE,
@@ -79,6 +78,12 @@ reloads it and wipes the run.
   new upgrade effect is a hook and a call site, the same as a relic. Buying is `src/sim/upgrades.ts`.
 - Anything that takes a listed item out of `state.inventory` must call `releaseStock()` (`src/sim/world.ts`), or chats
   about it stay open with nothing behind them. `settle()` does it for a sale.
+- The cast (`src/content/regulars.ts`) is 48 named people who are the same in every run: a personality type plus
+  what is theirs alone (one reply they hate, one they love, what they sell or want, a bio, a fixed face). The feed
+  and your inbox are drawn from them by `pickRegular()`; a passer-by is only rolled when a whole type is busy.
+  Never randomise a regular's tastes: the player learning them is the point. A chat records `sawHot` / `sawSoft`
+  when you set one off, the collection log keeps it per save file, and the profile page shows it under YOUR NOTES.
+  A new person is a row in that file. The bot that knows the game reads each person's tastes directly.
 - A kit (`src/content/kits.ts`) is how a run starts: cash, stock, relics, the levels you begin at, Rep. It is data;
   `newGame(seed, kit)` applies it. The default kit must stay exactly the old start, dice and all. What unlocks a
   kit is checked against the file's collection log by `kitUnlocked()`.

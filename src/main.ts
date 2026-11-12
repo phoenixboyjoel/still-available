@@ -79,7 +79,7 @@ let sinceCollect = 0;
 
 const found = (l: CollectionLog): string => {
   const n = collectionCounts(l);
-  return `${n.items.have + n.people.have + n.relics.have}/${n.items.of + n.people.of + n.relics.of}`;
+  return `${n.items.have + n.regulars.have + n.relics.have}/${n.items.of + n.regulars.of + n.relics.of}`;
 };
 function fileInfo(i: number): FileInfo {
   const text = keep ? loadLogText(i) : null;
@@ -153,6 +153,7 @@ function play(run: GameState, fresh: boolean, asPractice = false): void {
       saveLog();
     },
     over: () => { backToTitle(); title.seed = makeRandomSeedString(); },
+    knows: (id) => book.regulars[id] ?? log.regulars[id] ?? null,
     quitNote: () => (asPractice ? 'This is practice. Nothing is kept.' : !keep ? 'This is a test run. Nothing is kept.'
       : savable(run) ? 'Your run is saved right where you are.'
         : "You're in the middle of something, so you'll pick up from this morning."),

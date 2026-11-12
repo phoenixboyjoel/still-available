@@ -298,6 +298,8 @@ export function step(thread: Thread, opt: TacticOption, rng: PRNG, ctx: HaggleCo
   if (!r) return { ticks: 0, said: [], rep: 0, xp: null };
   const hot = p.hot.tactic === react;
   const soft = !hot && p.soft.tactic === react;
+  if (hot) thread.sawHot = true;
+  if (soft) thread.sawSoft = true;
   const combo = COMBOS.find((c) => c.prev === thread.lastTactic && c.next === react) ?? null;
   // Saying the same thing twice in a row wears thin: it costs more and moves them less.
   const repeat = thread.lastTactic === react;

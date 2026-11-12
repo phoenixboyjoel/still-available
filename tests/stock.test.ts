@@ -2,6 +2,7 @@ import { describe as suite, expect, it } from 'vitest';
 import { ARCHETYPES, FEED_SIZE } from '../src/content/archetypes.ts';
 import { INTEREST, SHELF_SPACE, STAT_XP, TIERS, TRUNK_SPACE } from '../src/content/flipping.ts';
 import { ITEMS } from '../src/content/items.ts';
+import { REGULARS } from '../src/content/regulars.ts';
 import { act, closeNow, flip, flipOptions, moveItem, newGame, nextDay, openThread, optionsFor, setPrice, spawn, wait } from '../src/sim/game.ts';
 import { agenda, drive, meetAct, meetBlock, meetOptions, schedule, slotOptions, startMeeting } from '../src/sim/meetup.ts';
 import { PRNG } from '../src/sim/prng.ts';
@@ -68,13 +69,36 @@ suite('items', () => {
     expect(aThing('speakers')).toBe('some speakers');
   });
 
-  it('people whose label says who they are get a name to match', () => {
+  it('the feed is the cast: the same people, selling the kinds of thing they sell', () => {
+    const seen = new Set<string>();
     for (let s = 0; s < 40; s++) {
-      for (const l of newGame(`NAME-${s}`).listings) {
-        const names = ARCHETYPES[l.person.archetype].names;
-        if (names) expect(names).toContain(l.person.name.split(' ')[0]);
+      const state = newGame(`CAST-${s}`);
+      const today = state.listings.map((l) => l.person.regular);
+      expect(new Set(today).size).toBe(today.length); // nobody lists twice in a morning
+      for (const l of state.listings) {
+        const r = REGULARS[l.person.regular!];
+        expect(r).toBeDefined();
+        seen.add(r.id);
+        expect(l.person.name).toBe(r.name);
+        expect(l.person.archetype).toBe(r.archetype);
+        expect(l.person.hot.tactic).toBe(r.hates);
+        expect(l.person.soft.tactic).toBe(r.loves);
+        expect(r.cats).toContain(ITEMS[l.itemId].category);
       }
     }
+    // Forty mornings is enough to meet every seller there is.
+    expect(seen.size).toBe(Object.values(REGULARS).filter((r) => ARCHETYPES[r.archetype].role === 'seller').length);
+  });
+
+  it('a regular is the same person every run, and one who blocked you stays gone', () => {
+    const a = newGame('SAME-A'), b = newGame('SAME-B');
+    const who = a.listings[0].person.regular!;
+    const again = [...Array(30)].map((_, i) => newGame(`SAME-${i}`)).flatMap((s) => s.listings).find((l) => l.person.regular === who && l !== a.listings[0])!;
+    expect(again.person.face).toBe(a.listings[0].person.face);
+    expect(again.person.name).toBe(a.listings[0].person.name);
+    expect(b.listings.length).toBeGreaterThan(0);
+    a.contacts.push({ name: a.listings[0].person.name, archetype: a.listings[0].person.archetype, face: a.listings[0].person.face, style: 'plain', standing: 'blocked', tipped: false, regular: who });
+    for (let d = 0; d < 20; d++) { nextDay(a); expect(a.listings.some((l) => l.person.regular === who)).toBe(false); }
   });
 
   it('dear things draw fewer buyers and take dearer parts', () => {
@@ -170,9 +194,10 @@ suite('what you can see', () => {
     const state = newGame('FLAW');
     state.cash = 1000;
     const clean = spawn(state, 'firmDad', 'lamp');
+    clean.pending = null;
     expect(optionsFor(state, clean).find((o) => o.key === 'flaw')!.enabled).toBe(false);
     const grimy = spawn(state, 'firmDad', 'chair', { dirty: true });
-    while (grimy.pending) act(state, grimy.id, optionsFor(state, grimy)[0].key);
+    grimy.pending = null;
     const flaw = optionsFor(state, grimy).find((o) => o.key === 'flaw')!;
     expect(flaw.enabled).toBe(true);
     expect(flaw.line).toContain('grime');
@@ -246,7 +271,8 @@ suite('selling', () => {
       setPrice(state, o.uid, worth(o) * 5);
       const t = spawn(state, 'lowballer', 'tv');
       expect(t.person.ask).toBe(worth(o) * 5);
-      expect(t.person.limit).toBeLessThanOrEqual(Math.ceil(worth(o) * INTEREST.buyerCeiling) + 3);
+      // The ceiling is on its worth, a little higher for someone who wants that kind of thing, never on your sticker.
+      expect(t.person.limit).toBeLessThanOrEqual(Math.ceil(worth(o) * INTEREST.buyerCeiling * INTEREST.likesPay) + 3);
     }
   });
 

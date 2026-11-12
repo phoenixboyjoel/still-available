@@ -15,6 +15,7 @@ import { RARITY_WEIGHTS, RELICS, RELIC_RARITIES, RELIC_VALUES } from '../src/con
 import { RELIC_OFFER, RELIC_SLOTS, RENT, START_CASH } from '../src/content/run.ts';
 import { UPGRADES } from '../src/content/upgrades.ts';
 import { DEFAULT_KIT, KITS } from '../src/content/kits.ts';
+import { HATE_HINTS, LOVE_HINTS, REGULARS } from '../src/content/regulars.ts';
 import { TUTORIAL, TUTORIAL_SEED } from '../src/content/tutorial.ts';
 import { COACH_STEPS } from '../src/screens/coach.ts';
 import { newGame } from '../src/sim/game.ts';
@@ -306,6 +307,34 @@ for (const [id, u] of Object.entries(UPGRADES)) {
     }
   });
 }
+// The cast.
+{
+  const names = new Set<string>();
+  for (const [id, r] of Object.entries(REGULARS)) {
+    const at = `regular ${id}`;
+    const a = ARCHETYPES[r.archetype];
+    if (!a) { err(`${at}: unknown type ${r.archetype}`); continue; }
+    checkText(at, r.name); checkText(at, r.bio);
+    if (names.has(r.name)) err(`${at}: the name ${r.name} is used twice`);
+    names.add(r.name);
+    if (r.name.length > 12) err(`${at}: name is over 12 characters`);
+    if (r.bio.length > 60) err(`${at}: bio is over 60 characters`);
+    if (!ZONES.some((z) => z.id === r.zone)) err(`${at}: unknown zone ${r.zone}`);
+    if (!a.styles.includes(r.style) && r.style !== 'plain') err(`${at}: a ${a.label} does not type in ${r.style}`);
+    const allowed: string[] = a.role === 'seller' ? SELLER_TACTICS : BUYER_TACTICS;
+    if (!allowed.includes(r.hates) || !HATE_HINTS[r.hates]) err(`${at}: cannot hate ${r.hates}`);
+    if (!allowed.includes(r.loves) || !LOVE_HINTS[r.loves]) err(`${at}: cannot love ${r.loves}`);
+    if (r.hates === r.loves) err(`${at}: hates and loves the same thing`);
+    for (const c of r.cats) if (!CATEGORIES.includes(c)) err(`${at}: unknown category ${c}`);
+    if (a.role === 'seller' && r.cats.length === 0) err(`${at}: a seller needs something to sell`);
+  }
+  for (const [id, a] of Object.entries(ARCHETYPES)) {
+    const n = Object.values(REGULARS).filter((r) => r.archetype === id).length;
+    if (n < 4) err(`type ${a.label}: only ${n} of the cast, and the feed needs four at a time`);
+  }
+  for (const text of [...Object.values(HATE_HINTS), ...Object.values(LOVE_HINTS)]) checkText('profile hint', text);
+}
+
 // The tutorial.
 for (const [id, text] of TUTORIAL) {
   checkText(`tutorial ${id}`, text);

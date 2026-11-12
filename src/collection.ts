@@ -1,6 +1,7 @@
 import { ARCHETYPES } from './content/archetypes.ts';
 import { ITEMS } from './content/items.ts';
 import type { KitDef } from './content/kits.ts';
+import { REGULARS } from './content/regulars.ts';
 import { RELICS } from './content/relics.ts';
 import { UPGRADES } from './content/upgrades.ts';
 import type { GameState } from './sim/types.ts';
@@ -18,6 +19,8 @@ export interface CollectionLog {
   items: Record<string, { sold: boolean; best: number }>;
   /** Present once one of them has messaged you or you them. */
   people: Record<string, { dealt: boolean; blocked: boolean; reported: boolean; scammed: boolean }>;
+  /** The cast, by id. Present once you have talked. `hates` and `loves` are true once you have seen it happen. */
+  regulars: Record<string, { dealt: boolean; blocked: boolean; hates: boolean; loves: boolean }>;
   relics: string[];
   upgrades: string[];
   runs: number;
@@ -29,7 +32,7 @@ export interface CollectionLog {
 }
 
 export function emptyLog(): CollectionLog {
-  return { version: 1, items: {}, people: {}, relics: [], upgrades: [], runs: 0, wins: 0, evictions: 0, bestWeeks: 0, bestCash: 0 };
+  return { version: 1, items: {}, people: {}, regulars: {}, relics: [], upgrades: [], runs: 0, wins: 0, evictions: 0, bestWeeks: 0, bestCash: 0 };
 }
 
 /** Write down anything new in this run. True if the log changed. */
@@ -46,6 +49,13 @@ export function collect(log: CollectionLog, state: GameState): boolean {
     const p = log.people[id];
     const flag = t.outcome === 'deal' ? 'dealt' : t.outcome === 'blocked' ? 'blocked' : t.outcome === 'reported' ? 'reported' : t.outcome === 'scammed' ? 'scammed' : null;
     if (flag && !p[flag]) { p[flag] = true; changed = true; }
+    const who = t.person.regular;
+    if (who) {
+      if (!log.regulars[who]) { log.regulars[who] = { dealt: false, blocked: false, hates: false, loves: false }; changed = true; }
+      const r = log.regulars[who];
+      const learn = (k: 'dealt' | 'blocked' | 'hates' | 'loves', on: boolean): void => { if (on && !r[k]) { r[k] = true; changed = true; } };
+      learn('dealt', t.outcome === 'deal'); learn('blocked', t.outcome === 'blocked'); learn('hates', t.sawHot === true); learn('loves', t.sawSoft === true);
+    }
     if (t.outcome !== 'deal') continue;
     const item = own(t.itemId);
     if (t.person.role === 'buyer') {
@@ -72,11 +82,12 @@ export function kitUnlocked(log: CollectionLog, kit: KitDef): boolean {
 export interface CollectionCount { have: number; of: number }
 
 /** How much of each shelf of the collection is filled. Ids the game no longer has are not counted. */
-export function collectionCounts(log: CollectionLog): Record<'items' | 'people' | 'relics' | 'upgrades', CollectionCount> {
+export function collectionCounts(log: CollectionLog): Record<'items' | 'people' | 'regulars' | 'relics' | 'upgrades', CollectionCount> {
   const count = (have: string[], all: Record<string, unknown>): CollectionCount => ({ have: have.filter((id) => id in all).length, of: Object.keys(all).length });
   return {
     items: count(Object.keys(log.items), ITEMS),
     people: count(Object.keys(log.people), ARCHETYPES),
+    regulars: count(Object.keys(log.regulars), REGULARS),
     relics: count(log.relics, RELICS),
     upgrades: count(log.upgrades, UPGRADES),
   };
@@ -102,6 +113,11 @@ export function restoreLog(text: string | null): CollectionLog {
   if (isRecord(raw.people)) {
     for (const [id, v] of Object.entries(raw.people)) {
       if (isRecord(v)) log.people[id] = { dealt: v.dealt === true, blocked: v.blocked === true, reported: v.reported === true, scammed: v.scammed === true };
+    }
+  }
+  if (isRecord(raw.regulars)) {
+    for (const [id, v] of Object.entries(raw.regulars)) {
+      if (isRecord(v)) log.regulars[id] = { dealt: v.dealt === true, blocked: v.blocked === true, hates: v.hates === true, loves: v.loves === true };
     }
   }
   log.relics = names(raw.relics);

@@ -22,7 +22,8 @@ export function drawFace(seed: number, hints: FaceHints = {}): PixelBuf {
   const headRy = r.int(16, 19);
   const top = hints.bun ? 'long' : hints.headphones ? r.pick(['bald', 'short'] as const) : r.pick(['bald', 'short', 'short', 'cap', 'cap', 'long'] as const);
   const glasses = !hints.shades && r.bool(hints.old ? 0.8 : 0.45);
-  const lip = hints.bun ? 'none' : r.pick(['none', 'stache', 'stache', 'beard'] as const);
+  const rolled = hints.bun ? 'none' : r.pick(['none', 'stache', 'stache', 'beard'] as const);
+  const lip = hints.shaven ? 'none' : rolled;
   const cy = 29;
 
   // Backdrop: monitor phosphor with faint scan rows.

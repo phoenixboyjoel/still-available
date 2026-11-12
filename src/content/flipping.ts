@@ -88,6 +88,8 @@ export const INTEREST = {
   maxOpenPerItem: 2,
   /** Buyers will not pay over this share of real worth, whatever the sticker says. */
   buyerCeiling: 1.1,
+  /** A buyer who wants this kind of thing will go this much higher. */
+  likesPay: 1.2,
 };
 
 /**

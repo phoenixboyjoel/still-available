@@ -52,6 +52,8 @@ interface Policy {
   answers: 'middle' | 'best';
   /** Listens to a ramble this long (ticks) if the day is young; otherwise cuts it short. */
   listen: number;
+  /** Knows each of the cast: never uses the reply they hate, and leads with the one they love. */
+  knowsPeople: boolean;
   /** Relics it wants, best first. Anything not named, it takes the first one offered. */
   relics: string[];
   /** Upgrades it will buy, best first; empty means whichever is cheapest of them all. */
@@ -66,7 +68,7 @@ const CAREFUL: Policy = {
   buyTries: 6, openBuys: 2,
   buyOrder: ['flatter', 'flaw', 'fair', 'cashNow', 'split', 'sob', 'firm', 'stall'],
   sellOrder: { '*': ['fair', 'firm', 'split', 'flatter', 'lowball'] },
-  answers: 'middle', listen: 4, relics: [],
+  answers: 'middle', listen: 4, knowsPeople: false, relics: [],
   // A first-timer only treats themself on a Monday when the whole week's rent is already in the drawer.
   upgrades: [], upgradeKeep: 1, upgradeDays: [0, 0],
 };
@@ -86,7 +88,7 @@ const SHARP: Policy = {
     freebieSeeker: ['deliver', 'flatter', 'fair', 'split'],
     '*': ['fair', 'firm', 'split', 'flatter'],
   },
-  answers: 'best', listen: 8,
+  answers: 'best', listen: 8, knowsPeople: true,
   relics: ['thermos', 'hatchback', 'labelMaker', 'handshake', 'sunglasses', 'toolbox', 'gasCard', 'loupe', 'raccoon', 'burner'],
   // Buys the three that pay (a longer day, better listings, a bigger feed), early in the week while there are days
   // left to earn it back, and only with the week's rent still in hand afterwards. Tried on 2026-11-11: buying later
@@ -97,6 +99,13 @@ const SHARP: Policy = {
 const POLICIES: Record<string, Policy> = { 'careful first-timer': CAREFUL, 'knows the game': SHARP };
 /** The policy of the run being played. */
 let POLICY = CAREFUL;
+
+/** The order to try replies in for this person, given what the bot knows about them. */
+function replyOrder(t: Thread, order: string[]): string[] {
+  if (!POLICY.knowsPeople) return order;
+  const loved = t.person.soft.tactic, hated = t.person.hot.tactic;
+  return [loved, ...order.filter((k) => k !== loved)].filter((k) => k !== hated);
+}
 
 const mid = (state: GameState, g: ItemState, owned: boolean): number => { const [lo, hi] = guess(state, g, owned); return (lo + hi) / 2; };
 const replies = (t: Thread): number => t.log.filter((m) => m.from === 'you').length;
@@ -128,7 +137,7 @@ function replyBuying(state: GameState, t: Thread): void {
   const n = replies(t);
   if (n > POLICY.buyTries) { send('walk'); return; }
   // Soften them up, name the flaw, then put numbers down, never one it would regret having accepted.
-  for (const key of POLICY.buyOrder.slice(n > 2 ? 1 : 0)) {
+  for (const key of replyOrder(t, POLICY.buyOrder.slice(n > 2 ? 1 : 0))) {
     const o = opts.find((x) => x.key === key);
     if (!o || t.lastTactic === key) continue;
     if (o.offer !== null && o.offer > cap) continue;
@@ -152,7 +161,7 @@ function replySelling(state: GameState, t: Thread): void {
   // Someone who opens at next to nothing is not going to get anywhere near it. Do not feed them.
   if (t.person.price < value * (t.calledBack ? POLICY.sellWalk : POLICY.timeWaster)) { send('walk'); return; }
   if (n >= POLICY.sellTries) { if (!(t.person.price >= value * POLICY.sellWalk && send('accept'))) send('walk'); return; }
-  for (const key of POLICY.sellOrder[t.person.archetype] ?? POLICY.sellOrder['*']) {
+  for (const key of replyOrder(t, POLICY.sellOrder[t.person.archetype] ?? POLICY.sellOrder['*'])) {
     const x = opts.find((y) => y.key === key);
     if (!x || t.lastTactic === key) continue;
     if (x.offer !== null && x.offer < value * POLICY.sellWalk) continue;

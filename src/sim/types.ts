@@ -71,6 +71,8 @@ export interface Move {
 export interface Quirk { id: string; tactic: ReactTactic; hint: string }
 
 export interface FaceHints {
+  /** No moustache or beard, whatever the dice say. */
+  shaven?: boolean;
   old?: boolean;
   bun?: boolean;
   headphones?: boolean;
@@ -215,6 +217,8 @@ export interface Person {
   alsoSelling: string[];
   /** Where in town they are. */
   zone: string;
+  /** Which of the cast this is (content/regulars.ts). Missing for a passer-by. */
+  regular?: string;
 }
 
 export interface Zone { id: string; name: string; x: number; y: number }
@@ -301,6 +305,9 @@ export type Pending = { kind: 'question'; id: string } | { kind: 'tangent'; id: 
 
 export interface Thread {
   id: number;
+  /** You set off what they hate, or hit what they love, in this chat. It is how you learn it. */
+  sawHot?: boolean;
+  sawSoft?: boolean;
   itemId: string;
   /** Set when the player is selling: which owned item this is about. */
   stockUid: number | null;
@@ -391,6 +398,7 @@ export interface Contact {
   face: number;
   style: TypingStyle;
   standing: 'realOne' | 'blocked';
+  regular?: string;
   /** A Real One sends one private listing, then this flips. */
   tipped: boolean;
 }
