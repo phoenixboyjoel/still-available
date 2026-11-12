@@ -194,14 +194,19 @@ export class DeskScreen {
     const c = this.compose;
     if (!c) return;
     const inp = this.ui.input;
-    let strokes = inp.keys.filter((k) => k.length === 1 || k === 'Enter').length;
     if (inp.keys.includes('Escape')) { this.compose = null; return; }
-    // Clicking the message box types too, so the game is playable with a mouse alone.
-    if (inp.clicked && this.ui.over(MID.x + 4, 180, MID.w - 8, 48)) strokes += 3;
-    if (strokes === 0) return;
-    this.feel.key();
-    c.typed = Math.min(c.option.line.length, c.typed + strokes * 3);
-    if (c.typed >= c.option.line.length) {
+    // Clicking the message box does what the keys do, so the game is playable with a mouse alone.
+    const boxClick = inp.clicked && this.ui.over(MID.x + 4, 180, MID.w - 8, 48);
+    const written = c.typed >= c.option.line.length;
+    if (!written) {
+      const strokes = inp.keys.filter((k) => k.length === 1).length + (boxClick ? 3 : 0);
+      if (strokes === 0) return;
+      this.feel.key();
+      c.typed = Math.min(c.option.line.length, c.typed + strokes * 3);
+      return;
+    }
+    // The line is written. It goes when you say so: Enter, or a click on the box.
+    if (inp.keys.includes('Enter') || boxClick) {
       const t = this.thread();
       const before = t?.log.length ?? 0;
       act(this.state, c.thread, c.option.key);
@@ -812,7 +817,9 @@ export class DeskScreen {
       ui.lcd(x, 180, w, 48, C.cream);
       const caret = Math.floor(this.time * 3) % 2 === 0 ? '_' : ' ';
       wrap(c.option.line.slice(0, c.typed) + caret, CHAT_CHARS + 2).slice(0, 3).forEach((l, j) => ui.label(l, x + 4, 184 + j * 9, C.plum1));
-      ui.label('MASH KEYS TO TYPE  -  ESC CANCELS', x + 4, 217, C.teal2);
+      const written = c.typed >= c.option.line.length;
+      const blink = Math.floor(this.time * 2.5) % 2 === 0;
+      ui.label(written ? 'ENTER SENDS IT  -  ESC CANCELS' : 'MASH KEYS TO TYPE  -  ESC CANCELS', x + 4, 217, written && blink ? C.red1 : C.teal2);
       return;
     }
     if (waiting) { ui.labelCentre(`${p.name} is typing`, x, w, 198, C.cream); return; }

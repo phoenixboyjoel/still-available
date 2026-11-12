@@ -10,7 +10,7 @@ export const TUTORIAL: [id: string, text: string][] = [
   ['rent', 'CASH is what you have. RENT is what you owe by Sunday night. Miss it and the run ends.'],
   ['clock', 'Time is money too. Every message, drive and repair moves the clock. Days end at 22:00.'],
   ['feed', 'This is the FEED: things for sale near you. Click MESSAGE on the one in the yellow box.'],
-  ['reply', 'Pick a reply. FAIR is a sensible offer. Then mash any keys to type it out.'],
+  ['reply', 'Pick a reply. FAIR is a sensible offer. Mash any keys to type it, then press ENTER.'],
   ['gauges', 'Left bar: MOOD. Right bar: PATIENCE. Insults drain mood. Every reply drains patience.'],
   ['tactics', 'Hover a reply to read it. FLATTER then FAIR lands softer. LOW can get you blocked.'],
   ['haggle', 'Keep going until the price suits you, then ACCEPT. If they walk, message someone else.'],
