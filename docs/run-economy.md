@@ -1,6 +1,6 @@
 # Run economy: making weeks 2 to 8 winnable
 
-Status: steps 1 to 3 of 5 built (2026-11-11); see the results sections at the end. Written 2026-11-11. Every number below is a starting value for the bot to
+Status: steps 1 to 4 of 5 built (2026-11-11); see the results sections at the end. Step 5 is Joel's. Written 2026-11-11. Every number below is a starting value for the bot to
 tune, the same as the rest of `docs/DESIGN.md`. Names of items and upgrades are drafts for Joel.
 
 ## The problem, measured
@@ -208,3 +208,62 @@ earn their cost back inside a week or two.
 - The trunk can now reach 10 units (base 4, Hatchback 4, Roof Rack 2). The packing screen draws
   smaller squares past 8, and the validator fails anything that would push it past 12.
 - Saves are version 3.
+
+## Step 4 results (2026-11-11)
+
+**Rent is now 400, 500, 750, 1050, 1450, 2050, 3450, 4900.** `npm run sim -- rent 0.87` set each
+week after the first so that 87% of the knows-the-game runs still alive could pay it, on its own
+seeds. Checked on 500 different seeds with `npm run sim -- full 500`:
+
+| Bot | Wk 1 | Wk 2 | Wk 3 | Wk 4 | Wk 5 | Wk 6 | Wk 7 | Wk 8 | Won |
+|---|---|---|---|---|---|---|---|---|---|
+| Knows the game | 82% | 88% | 91% | 82% | 86% | 91% | 87% | 87% | 31.8% |
+| Careful first-timer | 54% | 61% | 61% | 49% | 41% | 65% | 54% | 43% | 0.6% |
+
+Rent takes 49 to 60% of the knows-the-game bot's median Sunday cash, which runs $556, $879, $1,336,
+$1,831, $2,803, $4,472, $6,487, $8,923. Week one alone is unchanged for the first-timer: 52.5%.
+
+**The upgrade list changed, because the first one was a trap.** On a workable rent curve the bot won
+47% of runs when it never bought an upgrade and 29% when it did. Granting each upgrade free showed
+why: only the coffee machine and second phone moved the win rate at all. Measuring stronger effects
+one at a time (300 runs each, no-upgrade baseline 47%):
+
+| Effect, held from day one | Runs won |
+|---|---|
+| Day 2 hours longer | 70% |
+| Listings 3 notches better | 67% |
+| 8 more listings in the feed | 65% |
+| 4 more listings in the feed | 61% |
+| Day 1 hour longer | 60% |
+| Sellers ask 15% less | 58% |
+| People give 40% more ground | 56% |
+| 2 more buyers per item at once | 38% |
+
+More buyers at once made things worse: more lowballers and scammers to answer. So the list is now:
+
+| Upgrade | Level 1 | Level 2 |
+|---|---|---|
+| Coffee Machine | $200: an hour earlier | $550: another hour |
+| Photo Kit | $150: listings two notches better | $450: two more |
+| Early Alerts | $200: 4 more listings each morning | $550: another 4 |
+| Storage Unit | $150: 6 more shelf units | $400: 8 more |
+| Price Guide | $80: guesses 40% tighter | $240: half as wide again |
+| Workbench | $120: repairs a third quicker | $320: parts cost half |
+
+The Second Phone and the Roof Rack are gone, and so is their `openAdd` hook. The first three are the
+ones that pay; the bot buys only those, on Monday to Wednesday, when a week's rent is still in hand
+afterwards. With that rule it wins about 6 points more often than a bot that never buys, pays week
+4 slightly less often and week 8 far more often (98% against 86%). The last three do nothing
+measurable for the bot. They are priced as conveniences on the guess that a person gets more from
+tighter price guesses and shelf space than the bot does.
+
+**What did not land.**
+
+- **The first-timer wins 0.6% of runs, not the 1 in 10 the plan asked for.** The two targets fight:
+  a bot that pays week one half the time would need about 80% in every later week to win 1 in 10,
+  and a policy that does not learn does not get there. Changing this means easing week one or
+  accepting that a first run ends early. That is a design call, left open.
+- The curve is less steep than the first plan's: 12 times from first week to last, not 20.
+- Tier values, the feed mix, buyer interest and parts multipliers were not moved. The rent was fitted
+  to them as they stood.
+- The curve fits these two bots. Step 5, a person playing, is the real check.

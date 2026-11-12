@@ -5,7 +5,7 @@ import { flipOptions, newGame, nextDay, setPrice } from '../src/sim/game.ts';
 import { drive } from '../src/sim/meetup.ts';
 import { grantRelic, relicMul, relicSum } from '../src/sim/relics.ts';
 import { restore, serialise } from '../src/sim/save.ts';
-import { guess, interest, plainGoods, space, trunkTakesLarge } from '../src/sim/stock.ts';
+import { guess, interest, plainGoods, space } from '../src/sim/stock.ts';
 import type { GameState } from '../src/sim/types.ts';
 import { buyUpgrade, nextUpgrade, upgradeBlock, upgradeLevel } from '../src/sim/upgrades.ts';
 import { own } from '../src/sim/world.ts';
@@ -65,20 +65,17 @@ describe('upgrades', () => {
     buyUpgrade(state, 'guide');
     const tight = guess(state, g, false);
     expect(tight[1] - tight[0]).toBeLessThan(wide[1] - wide[0]);
-    // Second phone: a listing draws more interest.
+    // Photo kit: a listing draws more interest.
     const o = own(state, plainGoods('lamp'), 0, 'shelf');
     setPrice(state, o.uid, 60);
     const before = interest(state, o);
-    buyUpgrade(state, 'phone');
+    buyUpgrade(state, 'photo');
     expect(interest(state, o)).toBeGreaterThan(before);
-    buyUpgrade(state, 'phone');
-    expect(relicSum(state, 'openAdd')).toBe(1);
-    // Roof rack: more room, then large things.
-    buyUpgrade(state, 'rack');
-    expect(space(state, 'trunk')).toBe(TRUNK_SPACE + 2);
-    expect(trunkTakesLarge(state)).toBe(false);
-    buyUpgrade(state, 'rack');
-    expect(trunkTakesLarge(state)).toBe(true);
+    // Early alerts: more to choose from tomorrow morning. Not on a Sunday, which is always thin.
+    const usual = state.listings.length;
+    buyUpgrade(state, 'alerts');
+    nextDay(state);
+    expect(state.listings.length).toBe(usual + UPGRADES.alerts.levels[0].values.feedAdd!);
     // Workbench: quicker repairs, then cheaper parts.
     const broken = own(state, plainGoods('speakers', { defects: ['audio-channel'] }), 0, 'shelf');
     const fix = () => flipOptions(state, broken).find((f) => f.action === 'fix:audio-channel')!;

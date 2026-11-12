@@ -23,29 +23,32 @@ export interface UpgradeDef {
 
 const def = (id: string, name: string, levels: UpgradeLevel[]): UpgradeDef => ({ id, name, levels });
 
+// Which upgrades exist, and how strong, came from the bot (docs/run-economy.md, step 4): a longer day, better
+// listings and a bigger feed are what lift a run. The other three do little for the bot and are priced as
+// conveniences; a person may get more from them than it does.
 export const UPGRADES: Record<string, UpgradeDef> = Object.fromEntries([
   def('coffee', 'Coffee Machine', [
-    { price: 150, text: 'Up half an hour earlier, every day.', values: { dayTicks: 2 } },
-    { price: 450, text: 'Another half hour. You do not blink much.', values: { dayTicks: 2 } },
+    { price: 200, text: 'Up an hour earlier, every day.', values: { dayTicks: 4 } },
+    { price: 550, text: 'Another hour. You do not blink much.', values: { dayTicks: 4 } },
   ]),
-  def('phone', 'Second Phone', [
-    { price: 100, text: 'Listings read one notch better.', values: { qualityAdd: 1 } },
-    { price: 300, text: 'One more buyer per item at a time, and per day.', values: { openAdd: 1 } },
+  def('photo', 'Photo Kit', [
+    { price: 150, text: 'Listings read two notches better.', values: { qualityAdd: 2 } },
+    { price: 450, text: 'A proper camera: two more notches.', values: { qualityAdd: 2 } },
+  ]),
+  def('alerts', 'Early Alerts', [
+    { price: 200, text: '4 more listings in the feed each morning.', values: { feedAdd: 4 } },
+    { price: 550, text: 'Another 4. You see it before the dealers do.', values: { feedAdd: 4 } },
   ]),
   def('storage', 'Storage Unit', [
     { price: 150, text: 'Room for 6 more units of stock.', values: { shelfAdd: 6 } },
     { price: 400, text: 'A bigger unit: 8 more on top.', values: { shelfAdd: 8 } },
   ]),
   def('guide', 'Price Guide', [
-    { price: 90, text: 'Your price guesses are 40% tighter.', values: { guessMul: 0.6 } },
-    { price: 260, text: 'The collectors edition: half as wide again.', values: { guessMul: 0.5 } },
-  ]),
-  def('rack', 'Roof Rack', [
-    { price: 120, text: '2 more units of room in the car.', values: { trunkAdd: 2 } },
-    { price: 350, text: 'Straps and a tarp: large things ride on the car.', values: { trunkFitsL: 1 } },
+    { price: 80, text: 'Your price guesses are 40% tighter.', values: { guessMul: 0.6 } },
+    { price: 240, text: 'The collectors edition: half as wide again.', values: { guessMul: 0.5 } },
   ]),
   def('bench', 'Workbench', [
-    { price: 130, text: 'Repairs take a third less time.', values: { repairMul: 0.67 } },
+    { price: 120, text: 'Repairs take a third less time.', values: { repairMul: 0.67 } },
     { price: 320, text: 'A parts drawer: parts cost half.', values: { partsMul: 0.5 } },
   ]),
 ].map((u) => [u.id, u]));

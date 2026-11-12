@@ -2,8 +2,8 @@
 
 Engine: Vite + TypeScript + three.js (no other runtime libraries) - Repo: `C:\PFS\projects\still-available` - Vault note: TODO(joel): no project code or vault note assigned yet
 
-Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. Now building: `docs/run-economy.md` (steps 1 to 3 of 5
-done: the full-run bot, three tiers of stock and buyable upgrades; nobody can win a run yet, which step 4, tuning, fixes). First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
+Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. The eight-week run: `docs/run-economy.md` (steps 1 to 4 of 5
+done: full-run bot, three tiers of stock, buyable upgrades, tuned rent; step 5 is Joel playing it). First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
 flicker, the cash tick-up and portrait reactions). Nothing here has been hand-played or tuned by ear yet.
 
 ## Run
@@ -15,6 +15,10 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   Rerun it after changing any number in `src/content`; `npm run sim -- 200` is quicker.
 - `npm run sim -- full` — 300 whole runs each for two bots, a careful first-timer and one that knows the game,
   with a table week by week. A line starting `STALLED` means a bot found nothing that moved the clock: a bug.
+  On 2026-11-11, 500 runs: the knows-the-game bot wins 31.8% and pays each week 82 to 91% of the time; the
+  first-timer wins 0.6%. Rerun after changing rent, tiers or upgrades.
+- `npm run sim -- rent 0.87` — suggests a rent curve: each week set so that share of the knows-the-game runs
+  still alive can pay. It prints the line for `src/content/run.ts` and writes nothing.
 - With no `?seed=` the game opens on the title screen and saves each morning to localStorage. A `?seed=`
   run skips the title and never reads or writes the save, so test runs cannot clobber a real one.
 

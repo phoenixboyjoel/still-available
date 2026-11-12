@@ -21,9 +21,9 @@ export type RelicHook =
   | 'dumpLuck'      // better things in the bins, and more relics
   | 'driveSave'     // ticks off every drive
   | 'shelfAdd'      // extra units of shelf space
-  | 'openAdd'       // more buyers per listing, at once and per day
   | 'partsMul'      // what repair parts cost, as a share
-  | 'guessMul';     // how wide your price guesses are, as a share
+  | 'guessMul'      // how wide your price guesses are, as a share
+  | 'feedAdd';      // extra listings in the morning feed
 
 export interface RelicDef {
   id: string;

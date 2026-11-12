@@ -158,10 +158,9 @@ export function advance(state: GameState, ticks: number): void {
     if (state.tick > TICKS_PER_DAY) continue;
 
     for (const o of [...state.inventory]) {
-      const more = relicSum(state, 'openAdd');
-      if (o.price === null || o.asks >= INTEREST.maxPerItemPerDay + more) continue;
+      if (o.price === null || o.asks >= INTEREST.maxPerItemPerDay) continue;
       const open = state.threads.filter((t) => t.outcome === 'open' && t.stockUid === o.uid).length;
-      if (open >= INTEREST.maxOpenPerItem + more) continue;
+      if (open >= INTEREST.maxOpenPerItem) continue;
       if (!state.rng.bool(interest(state, o) / TICKS_PER_DAY)) continue;
       const t = inquire(state, o, weighted(state.rng, BUYER_WEIGHTS));
       news(state, `${t.person.name} messaged about your ${ITEMS[o.itemId].name}.`);

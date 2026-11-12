@@ -6,6 +6,10 @@
  * `npm run sim -- full` plays whole runs, to eviction or the last rent, once as the first-timer and
  * once as someone who knows the game, and prints a table week by week. A number sets the run
  * count: `npm run sim -- 200`, `npm run sim -- full 100`.
+ * `npm run sim -- rent 0.87` works out a rent curve: week one stays as it is, and each later week is
+ * set so that share of the knows-the-game runs reaching it can pay. It uses its own seeds, so a
+ * curve it suggests can be checked honestly with `full`. Nothing is written; copy the numbers into
+ * `src/content/run.ts`.
  */
 import { ARCHETYPES, RARITY_REAL } from '../src/content/archetypes.ts';
 import { ITEMS } from '../src/content/items.ts';
@@ -49,7 +53,7 @@ interface Policy {
   listen: number;
   /** Relics it wants, best first. Anything not named, it takes the first one offered. */
   relics: string[];
-  /** Upgrades it wants, best first; empty means whichever is cheapest. */
+  /** Upgrades it will buy, best first; empty means whichever is cheapest of them all. */
   upgrades: string[];
   /** It only buys one if this share of the rent is still in hand afterwards, and only on these days of the week (0 is Monday). */
   upgradeKeep: number;
@@ -83,9 +87,10 @@ const SHARP: Policy = {
   },
   answers: 'best', listen: 8,
   relics: ['thermos', 'hatchback', 'labelMaker', 'handshake', 'sunglasses', 'toolbox', 'gasCard', 'loupe', 'raccoon', 'burner'],
-  // Buys on Monday or Tuesday, while there is a week left to earn it back, and only with a stake left over for
-  // stock. Tried on 2026-11-11: buying any later, or with less left, loses more runs than the upgrades win.
-  upgrades: ['coffee', 'phone', 'storage', 'guide', 'rack', 'bench'], upgradeKeep: 0.7, upgradeDays: [0, 1],
+  // Buys the three that pay (a longer day, better listings, a bigger feed), early in the week while there are days
+  // left to earn it back, and only with the week's rent still in hand afterwards. Tried on 2026-11-11: buying later
+  // in the week, or with less left over, loses more runs than the upgrades win.
+  upgrades: ['coffee', 'photo', 'alerts'], upgradeKeep: 1, upgradeDays: [0, 2],
 };
 
 const POLICIES: Record<string, Policy> = { 'careful first-timer': CAREFUL, 'knows the game': SHARP };
@@ -341,6 +346,39 @@ function reportWeekOne(runs: number): void {
   if (stalls > 0) console.log(`STALLED ${stalls} times: the bot found nothing that moved the clock. That is a bug.`);
 }
 
+/**
+ * A rent curve from the bot's own purse. Week by week: play the knows-the-game bot up to that
+ * Sunday with the rents already chosen, and set the rent where `target` of the runs still alive
+ * can pay it. Done twice a week, because the rent a bot is facing changes how it spends.
+ */
+function suggestRent(runs: number, target: number): void {
+  const round = (v: number): number => Math.max(50, Math.round(v / 50) * 50);
+  const original = [...RENT];
+  const curve = [RENT[0]];
+  for (let w = 1; w < RENT.length; w++) {
+    let rent = round(curve[w - 1] * 1.4);
+    let alive = 0, middle = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < w; i++) RENT[i] = curve[i];
+      RENT[w] = rent;
+      const cash: number[] = [];
+      for (let i = 0; i < runs; i++) {
+        const r = playRun(`TUNE-${i}`, SHARP, w + 1);
+        if (r.sales.length > w) cash.push(r.cash[w * 7 + 6]);
+      }
+      cash.sort((a, b) => a - b);
+      if (cash.length === 0) break;
+      alive = cash.length;
+      middle = median(cash);
+      rent = round(cash[Math.floor((cash.length - 1) * (1 - target))]);
+    }
+    curve.push(rent);
+    console.log(`week ${w + 1}: ${alive} of ${runs} runs alive, median Sunday cash $${middle}, rent $${rent} (${share(rent, middle)} of the median)`);
+  }
+  for (let i = 0; i < RENT.length; i++) RENT[i] = original[i];
+  console.log(`\nexport const RENT = [${curve.join(', ')}];`);
+}
+
 function reportFullRuns(runs: number): void {
   for (const [name, policy] of Object.entries(POLICIES)) {
     const results: Result[] = [];
@@ -366,7 +404,9 @@ function reportFullRuns(runs: number): void {
 const args = ((globalThis as { process?: { argv: string[] } }).process?.argv ?? []).slice(2);
 const full = args.includes('full');
 const count = Number(args.find((a) => /^\d+$/.test(a)));
-if (full) reportFullRuns(count || 300);
+const target = Number(args.find((a) => /^0\.\d+$/.test(a)));
+if (args.includes('rent')) suggestRent(count || 300, target || 0.87);
+else if (full) reportFullRuns(count || 300);
 else reportWeekOne(count || 1000);
 // The item list is only here so a missing import shows up as a failed run, not a silent zero.
 if (Object.keys(ITEMS).length === 0) throw new Error('no items');

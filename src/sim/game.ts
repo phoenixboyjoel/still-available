@@ -56,9 +56,10 @@ function rollFeed(state: GameState): void {
   };
   const tip = state.contacts.find((c) => c.standing === 'realOne' && !c.tipped && ARCHETYPES[c.archetype].role === 'seller');
   if (tip) { tip.tipped = true; add(tip.archetype, tip); }
-  const size = state.day % 7 === SUNDAY ? Math.max(1, Math.round(FEED_SIZE * SUNDAY_RULES.feedMul)) : FEED_SIZE;
+  const full = FEED_SIZE + relicSum(state, 'feedAdd');
+  const size = state.day % 7 === SUNDAY ? Math.max(1, Math.round(full * SUNDAY_RULES.feedMul)) : full;
   let tries = 0;
-  while (state.listings.length < size && tries++ < FEED_SIZE * 4) add(weighted(rng, SELLER_WEIGHTS));
+  while (state.listings.length < size && tries++ < full * 4) add(weighted(rng, SELLER_WEIGHTS));
 }
 
 export function newGame(seed: string): GameState {
