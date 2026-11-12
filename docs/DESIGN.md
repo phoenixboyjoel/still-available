@@ -110,8 +110,8 @@ above it; fragile items break if pulled from under weight; hazards (glass, racco
 countdown). Then pack the haul into your trunk, inventory-tetris style. Sunday: clean/repair, then
 rent. More weekend activities (garage-sale circuit, flea stall) come after the first build.
 
-**Rent and the run.** Start: $150 and a box of junk. Rent 400 → 500 → 750 → 1050 → 1450 → 2050 →
-3450 → 4900 (set by the bot on 2026-11-11; the first plan's 400 → 8000 could not be paid past week 3).
+**Rent and the run.** Start: $150 and a box of junk. Rent 300 → 500 → 750 → 1050 → 1450 → 2100 →
+3500 → 5200 (set with the bot on 2026-11-11; the first plan's 400 → 8000 could not be paid past week 3).
 What makes a player richer week to week is dearer stock in three tiers and six upgrades bought with
 cash: see `docs/run-economy.md`. The landlord texts you. Miss rent = evicted = run over. Pay it = the landlord hands
 over a relic every payday (pick 1 of 3).

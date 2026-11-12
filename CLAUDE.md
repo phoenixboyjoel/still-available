@@ -11,12 +11,12 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
 - `npm run dev` — http://localhost:5191 (strict port). `?seed=NAME` fixes the run, `?q=low|medium|high`
   picks the render preset, F2 cycles it. F4 turns sound off and on (remembered).
 - `npm run test` — sim tests. `npm run validate` — content gate. `npm run typecheck`. `npm run build`.
-- `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (52.5% on 2026-11-11).
+- `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (76.1% on 2026-11-11, after week one's rent was eased to $300).
   Rerun it after changing any number in `src/content`; `npm run sim -- 200` is quicker.
 - `npm run sim -- full` — 300 whole runs each for two bots, a careful first-timer and one that knows the game,
   with a table week by week. A line starting `STALLED` means a bot found nothing that moved the clock: a bug.
-  On 2026-11-11, 500 runs: the knows-the-game bot wins 31.8% and pays each week 82 to 91% of the time; the
-  first-timer wins 0.6%. Rerun after changing rent, tiers or upgrades.
+  On 2026-11-11, 500 runs: the knows-the-game bot wins 36.8% and pays each week 84 to 93% of the time; the
+  first-timer wins 0.8% and its median run pays two weeks. Rerun after changing rent, tiers or upgrades.
 - `npm run sim -- rent 0.87` — suggests a rent curve: each week set so that share of the knows-the-game runs
   still alive can pay. It prints the line for `src/content/run.ts` and writes nothing.
 - With no `?seed=` the game opens on the title screen and saves each morning to localStorage. A `?seed=`
