@@ -78,6 +78,9 @@ const title = new TitleScreen(ui, batch, makeRandomSeedString(), Array.from({ le
   muted: () => audio.muted,
 });
 
+/** Whether the run can be written down as it stands. Not in the middle of a meetup, a dive or a relic pick. */
+const savable = (run: GameState): boolean => run.phase === 'play' && !run.meeting && !run.dive;
+
 function play(run: GameState, fresh: boolean, slot: number): void {
   state = run;
   desk = new DeskScreen(run, ui, batch, {
@@ -97,6 +100,17 @@ function play(run: GameState, fresh: boolean, slot: number): void {
       desk = null;
       title.slots[slot] = null;
       title.seed = makeRandomSeedString();
+    },
+    quitNote: () => (!keep ? 'This is a test run. Nothing is kept.'
+      : savable(run) ? 'Your run is saved right where you are.'
+        : "You're in the middle of something, so you'll pick up from this morning."),
+    quit: () => {
+      if (keep && savable(run)) storeRun(slot, serialise(run));
+      if (collect(log, run)) saveLog();
+      state = null;
+      desk = null;
+      // Read it back, so the title shows exactly what CONTINUE will give you.
+      title.slots[slot] = keep ? savedRun(slot) : null;
     },
   }, feel);
   if (fresh) { log.runs += 1; saveLog(); }

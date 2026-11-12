@@ -22,6 +22,8 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
 - With no `?seed=` the game opens on the title screen: three save slots, a seed field, and the COLLECTION. A run
   saves to its slot each morning. A `?seed=` run skips the title and never reads or writes a save or the
   collection log, so test runs cannot clobber real ones. `game.sleep()` skips the morning save too.
+  The X on the browser bar (or Escape) asks, then goes back to the title; it saves the run as it stands unless
+  you are mid-meetup, mid-dive or picking a relic, when the morning's save is what you get back.
 
 ## After every change
 

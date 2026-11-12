@@ -57,11 +57,16 @@ export class DeskScreen {
   private diveView: DiveView;
   /** Each person's mood as of the last line of theirs you read, to see which way it moved. */
   private moods = new Map<number, number>();
+  /** The "leave the desk?" box is up. Everything under it is drawn but cannot be clicked. */
+  private leaving = false;
 
   constructor(
     private state: GameState, private ui: Ui, private batch: Batch,
-    /** `morning`: a new day has started, a good moment to save. `ended`: the run just finished. `over`: the player has read the result. */
-    private hooks: { morning: () => void; ended: () => void; over: () => void },
+    /**
+     * `morning`: a new day has started, a good moment to save. `ended`: the run just finished. `over`: the player
+     * has read the result. `quit`: the player is leaving a run that is still going; `quitNote` says what that keeps.
+     */
+    private hooks: { morning: () => void; ended: () => void; over: () => void; quit: () => void; quitNote: () => string },
     private feel: Feel,
   ) {
     this.diveView = new DiveView(ui, batch);
@@ -143,7 +148,13 @@ export class DeskScreen {
     }
     this.feel.update(dt, this.state, this.page === 'chat' ? this.activeThread : null);
 
-    this.handleTyping();
+    const running = this.state.phase === 'play' || this.state.phase === 'relic';
+    if (!running) this.leaving = false;
+    else if (!this.compose && ui.input.keys.includes('Escape')) this.leaving = !this.leaving;
+    // While the box is up the desk underneath is only a picture: no clicks, no typing.
+    const click = ui.input.clicked;
+    if (this.leaving) ui.input.clicked = false;
+    else this.handleTyping();
 
     b.begin();
     b.setLights(0.74, [
@@ -159,6 +170,24 @@ export class DeskScreen {
     this.drawBrowser();
     this.drawTabs();
     this.drawPortrait();
+    if (this.leaving) {
+      ui.input.clicked = click;
+      this.drawLeaving();
+    }
+  }
+
+  /** Asked before going back to the title, because part of a day can be lost. */
+  private drawLeaving(): void {
+    const { ui, batch: b } = this;
+    const x = MID.x + 22, y = 84, w = 210, h = 92;
+    ui.hint = '';
+    b.rect(x - 2, y - 2, w + 4, h + 4, C.black, FLAT);
+    ui.panel(x, y, w, h, C.red1, C.red3, C.red0);
+    b.rect(x + 3, y + 3, w - 6, h - 6, C.cream, FLAT);
+    ui.labelCentre('LEAVE THE DESK?', x, w, y + 9, C.red1);
+    wrap(this.hooks.quitNote(), 32).slice(0, 3).forEach((line, i) => ui.labelCentre(line, x, w, y + 24 + i * 10, C.plum1));
+    if (ui.button(x + 8, y + h - 26, 94, 18, 'TO THE TITLE')) { this.leaving = false; this.hooks.quit(); return; }
+    if (ui.button(x + w - 102, y + h - 26, 94, 18, 'KEEP PLAYING')) this.leaving = false;
   }
 
   private handleTyping(): void {
@@ -244,7 +273,9 @@ export class DeskScreen {
     ui.panel(x, 6, w, 228, C.red1, C.red3, C.red0);
     b.rect(x + 3, 9, w - 6, 13, C.red0);
     ui.label('PALBOOK BAZAAR', x + 6, 12, C.orange);
-    ui.lcd(x + 96, 10, w - 102, 11, C.cream);
+    ui.lcd(x + 96, 10, w - 118, 11, C.cream);
+    // The window's close button: back to the title screen, after asking.
+    if ((this.state.phase === 'play' || this.state.phase === 'relic') && ui.button(x + w - 19, 10, 14, 11, 'X', true, 'Close the browser: back to the title screen. It asks first.')) this.leaving = true;
     const url = { feed: 'bazaar', inbox: 'inbox', chat: 'inbox/chat', profile: 'people', stock: 'selling', item: 'selling/item', gear: 'upgrades', map: 'maps', meet: 'maps/here', dive: 'maps/bins' }[this.page];
     // On rent night and after, the landlord has the screen, whatever page was open before.
     ui.label(`palbook.biz/${this.state.phase === 'play' ? url : 'home'}`, x + 100, 12, C.grey0);
