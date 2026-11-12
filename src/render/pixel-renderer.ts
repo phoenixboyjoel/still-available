@@ -7,6 +7,25 @@ import { Batch, SCREEN_H, SCREEN_W } from './batch.ts';
 
 export type Quality = 'low' | 'medium' | 'high';
 
+/**
+ * What each picture setting turns on. `medium` is the default and is meant to be easy on the eyes
+ * for a long session: lit sprites, but flat panels stay flat, nothing shimmers and nothing strobes.
+ * `high` is the full tube. `low` is plain flat colour.
+ */
+interface Look {
+  /** Light has to differ from neutral by this much before a surface dithers. 0 dithers everything. */
+  calm: number;
+  bloom: number; scan: number; grain: number; vignette: number;
+  /** How much of a flicker, a red flash and a shake gets through, 0..1. */
+  flicker: number; flash: number; shake: number;
+}
+const LOOKS: Record<Quality, Look> = {
+  low: { calm: 9, bloom: 0, scan: 0, grain: 0, vignette: 0, flicker: 0, flash: 0.5, shake: 0.5 },
+  medium: { calm: 0.3, bloom: 0, scan: 0.05, grain: 0, vignette: 0.3, flicker: 0.25, flash: 0.6, shake: 0.6 },
+  high: { calm: 0, bloom: 0.35, scan: 0.14, grain: 0.035, vignette: 0.5, flicker: 1, flash: 1, shake: 1 },
+};
+export const QUALITY_NAMES: Record<Quality, string> = { low: 'PLAIN', medium: 'SOFT', high: 'FULL TUBE' };
+
 const FULLSCREEN_VERT = /* glsl */ `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
@@ -23,7 +42,7 @@ uniform sampler2D tScene;
 uniform vec3 uPal[${PALETTE_RGB.length}];
 uniform vec3 uDark[${PALETTE_RGB.length}];
 uniform vec3 uLight[${PALETTE_RGB.length}];
-uniform float uDither;
+uniform float uCalm;
 const vec2 SIZE = vec2(${SCREEN_W}.0, ${SCREEN_H}.0);
 float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
 float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
@@ -40,9 +59,11 @@ void main() {
   float light = s.a * 2.0;
   float b = bayer4(px) * 0.94 + 0.03;
   vec3 c = base;
-  if (uDither > 0.5) {
-    if (light < 1.0) c = b < (1.0 - light) / 0.7 ? dark : base;
-    else c = b < (light - 1.0) / 0.7 ? lite : base;
+  // Close to neutral light a surface keeps its flat colour; only real shadow and shine dither.
+  float away = max(0.0, abs(light - 1.0) - uCalm);
+  if (away > 0.0) {
+    if (light < 1.0) c = b < away / 0.7 ? dark : base;
+    else c = b < away / 0.7 ? lite : base;
   }
   gl_FragColor = vec4(c, 1.0);
 }
@@ -113,7 +134,7 @@ void main() {
 
 export class PixelRenderer {
   readonly renderer: THREE.WebGLRenderer;
-  quality: Quality = 'high';
+  quality: Quality = 'medium';
   /** 0..1 red flash, decays on its own. Used for blocks. */
   flash = 0;
   /** 0..1 screen shake, decays on its own. Whole source pixels, so the picture stays crisp. */
@@ -163,7 +184,7 @@ export class PixelRenderer {
       uPal: { value: PALETTE_RGB.map((c) => new THREE.Vector3(c[0], c[1], c[2])) },
       uDark: { value: RAMP_DARK.map((i) => new THREE.Vector3(...PALETTE_RGB[i])) },
       uLight: { value: RAMP_LIGHT.map((i) => new THREE.Vector3(...PALETTE_RGB[i])) },
-      uDither: { value: 1 },
+      uCalm: { value: 0 },
     });
     this.bright = mat(BRIGHT_FRAG, { tDiffuse: { value: this.palRT.texture } });
     this.blur = mat(BLUR_FRAG, { tDiffuse: { value: null }, uDirection: { value: new THREE.Vector2() } });
@@ -219,7 +240,8 @@ export class PixelRenderer {
     this.renderer.clear();
     this.renderer.render(this.scene, this.cam);
 
-    this.quantise.uniforms.uDither.value = q === 'low' ? 0 : 1;
+    const look = LOOKS[q];
+    this.quantise.uniforms.uCalm.value = look.calm;
     this.pass(this.quantise, this.palRT);
 
     if (q === 'high') {
@@ -233,17 +255,17 @@ export class PixelRenderer {
     }
 
     const u = this.screen.uniforms;
-    u.uBloom.value = q === 'high' ? 0.35 : 0;
-    u.uScan.value = q === 'low' || this.scale < 3 ? 0 : 0.14;
-    u.uGrain.value = q === 'high' ? 0.035 : 0;
-    u.uVignette.value = q === 'low' ? 0 : 0.5;
+    u.uBloom.value = look.bloom;
+    u.uScan.value = this.scale < 3 ? 0 : look.scan;
+    u.uGrain.value = look.grain;
+    u.uVignette.value = look.vignette;
     u.uTime.value = timeSec;
-    u.uFlash.value = this.flash * 0.45;
+    u.uFlash.value = this.flash * 0.45 * look.flash;
     this.flash = Math.max(0, this.flash - dt * 2.5);
-    const reach = Math.round(this.shake * 3);
+    const reach = Math.round(this.shake * 3 * look.shake);
     (u.uShake.value as THREE.Vector2).set(Math.round((Math.random() * 2 - 1) * reach), Math.round((Math.random() * 2 - 1) * reach));
     this.shake = Math.max(0, this.shake - dt * 2.8);
-    u.uFlicker.value = this.flicker;
+    u.uFlicker.value = this.flicker * look.flicker;
     this.flicker = Math.max(0, this.flicker - dt * 3.5);
 
     this.renderer.setRenderTarget(null);

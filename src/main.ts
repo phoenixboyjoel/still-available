@@ -6,7 +6,7 @@ import { collect, collectionCounts, emptyLog, kitUnlocked, restoreLog, serialise
 import type { CollectionLog } from './collection.ts';
 import { TUTORIAL_SEED } from './content/tutorial.ts';
 import { Batch } from './render/batch.ts';
-import { PixelRenderer } from './render/pixel-renderer.ts';
+import { PixelRenderer, QUALITY_NAMES } from './render/pixel-renderer.ts';
 import type { Quality } from './render/pixel-renderer.ts';
 import { Coach } from './screens/coach.ts';
 import { CollectionScreen } from './screens/collection.ts';
@@ -25,7 +25,7 @@ import type { FlipAction, GameState } from './sim/types.ts';
 import { buyUpgrade, nextUpgrade, upgradeBlock, upgradeLevel } from './sim/upgrades.ts';
 import { endDay, takeRelic } from './sim/week.ts';
 import { UPGRADES } from './content/upgrades.ts';
-import { clearRun, eraseFile, FILES, loadLogText, loadMuted, loadRun, quarantineRun, storeLogText, storeMuted, storeRun } from './storage.ts';
+import { clearRun, eraseFile, FILES, loadLogText, loadMuted, loadPicture, loadRun, quarantineRun, storeLogText, storeMuted, storePicture, storeRun } from './storage.ts';
 import { Ui } from './ui/ui.ts';
 import type { Input } from './ui/ui.ts';
 
@@ -37,9 +37,11 @@ for (const [name, draw] of Object.entries({ ...ITEM_ART, ...RELIC_ART })) atlas.
 
 const batch = new Batch(atlas);
 const renderer = new PixelRenderer(canvas, batch);
+// The picture starts SOFT. F2 cycles it and the choice is remembered; ?q= overrides for one visit.
+const isQuality = (v: string | null): v is Quality => v === 'low' || v === 'medium' || v === 'high';
 const q = params.get('q');
-// Low-core machines start on medium; ?q= overrides, F2 cycles.
-renderer.quality = q === 'low' || q === 'medium' || q === 'high' ? q : (navigator.hardwareConcurrency ?? 8) <= 4 ? 'medium' : 'high';
+const chosen = loadPicture();
+renderer.quality = isQuality(q) ? q : isQuality(chosen) ? chosen : 'medium';
 
 const input: Input = { mx: -1, my: -1, clicked: false, keys: [] };
 const ui = new Ui(batch, input);
@@ -119,6 +121,7 @@ const title = new TitleScreen(ui, batch, makeRandomSeedString(), {
   kitOpen: (kit) => kitUnlocked(log, kit),
   reroll: makeRandomSeedString,
   muted: () => audio.muted,
+  picture: () => QUALITY_NAMES[renderer.quality],
 });
 
 function backToTitle(): void {
@@ -189,6 +192,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'F2') {
     const order: Quality[] = ['low', 'medium', 'high'];
     renderer.quality = order[(order.indexOf(renderer.quality) + 1) % 3];
+    storePicture(renderer.quality);
     e.preventDefault();
     return;
   }

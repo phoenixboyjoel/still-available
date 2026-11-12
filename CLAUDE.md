@@ -8,8 +8,10 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
 
 ## Run
 
-- `npm run dev` — http://localhost:5191 (strict port). `?seed=NAME` fixes the run, `?q=low|medium|high`
-  picks the render preset, F2 cycles it. F4 turns sound off and on (remembered).
+- `npm run dev` — http://localhost:5191 (strict port). `?seed=NAME` fixes the run. The picture has three settings, cycled
+  with F2 and remembered: PLAIN (`?q=low`), SOFT (`medium`, the default: lit but calm, nothing shimmers or strobes) and
+  FULL TUBE (`high`: dither everywhere, bloom, grain, scanlines). They are the `LOOKS` table in `pixel-renderer.ts`.
+  F4 turns sound off and on (remembered).
 - `npm run test` — sim tests. `npm run validate` — content gate. `npm run typecheck`. `npm run build`.
 - `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (76.1% on 2026-11-11, after week one's rent was eased to $300).
   Rerun it after changing any number in `src/content`; `npm run sim -- 200` is quicker.

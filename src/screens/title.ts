@@ -40,6 +40,8 @@ export interface TitleHooks {
   kitOpen: (kit: KitDef) => boolean;
   reroll: () => string;
   muted: () => boolean;
+  /** The name of the picture setting, for the footer. */
+  picture: () => string;
 }
 
 const where = (s: GameState): string => `WEEK ${Math.floor(s.day / 7) + 1} ${DAY_NAMES[s.day % 7]}  $${s.cash} OF $${s.rent}`;
@@ -82,7 +84,7 @@ export class TitleScreen {
       ui.labelCentre('(WORKING TITLE)', 90, 300, 68, C.teal1);
       if (this.mode === 'files') this.drawFiles(); else this.drawMenu();
     }
-    ui.labelCentre(ui.hint ? ui.hint.slice(0, 78) : `F2 PICTURE QUALITY    F4 SOUND ${this.on.muted() ? 'OFF' : 'ON'}`, 0, 480, 254, C.lcd);
+    ui.labelCentre(ui.hint ? ui.hint.slice(0, 78) : `F2 PICTURE: ${this.on.picture()}    F4 SOUND ${this.on.muted() ? 'OFF' : 'ON'}`, 0, 480, 254, C.lcd);
   }
 
   private drawFiles(): void {

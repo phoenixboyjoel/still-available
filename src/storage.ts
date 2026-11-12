@@ -60,6 +60,17 @@ export function storeLogText(file: number, text: string): void { write(logKey(fi
 /** Wipe a save file: its run and everything it ever collected. */
 export function eraseFile(file: number): void { remove(runKey(file)); remove(logKey(file)); }
 
+const PICTURE_KEY = 'still-available.picture';
+
+/** The picture setting you last chose with F2, or null if you never have. */
+export function loadPicture(): string | null {
+  try { return localStorage.getItem(PICTURE_KEY); } catch { return null; }
+}
+
+export function storePicture(quality: string): void {
+  try { localStorage.setItem(PICTURE_KEY, quality); } catch { /* it will just be the default next time */ }
+}
+
 const MUTE_KEY = 'still-available.muted';
 
 export function loadMuted(): boolean {
