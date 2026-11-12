@@ -2,9 +2,11 @@ import { Atlas } from './art/atlas.ts';
 import { GameAudio } from './audio/audio.ts';
 import { ITEM_ART } from './art/items.ts';
 import { RELIC_ART } from './art/relics.ts';
+import { collect, collectionCounts, emptyLog, restoreLog, serialiseLog } from './collection.ts';
 import { Batch } from './render/batch.ts';
 import { PixelRenderer } from './render/pixel-renderer.ts';
 import type { Quality } from './render/pixel-renderer.ts';
+import { CollectionScreen } from './screens/collection.ts';
 import { DeskScreen } from './screens/desk.ts';
 import { Feel } from './screens/feel.ts';
 import { TitleScreen } from './screens/title.ts';
@@ -19,7 +21,7 @@ import type { FlipAction, GameState } from './sim/types.ts';
 import { buyUpgrade, nextUpgrade, upgradeBlock, upgradeLevel } from './sim/upgrades.ts';
 import { endDay, takeRelic } from './sim/week.ts';
 import { UPGRADES } from './content/upgrades.ts';
-import { clearRun, loadMuted, loadRun, quarantineRun, storeMuted, storeRun } from './storage.ts';
+import { clearRun, loadLogText, loadMuted, loadRun, quarantineRun, SLOTS, storeLogText, storeMuted, storeRun } from './storage.ts';
 import { Ui } from './ui/ui.ts';
 import type { Input } from './ui/ui.ts';
 
@@ -46,38 +48,61 @@ const fixedSeed = params.get('seed');
 let state: GameState | null = null;
 let desk: DeskScreen | null = null;
 
-function savedRun(): GameState | null {
-  const text = loadRun();
+/** Whether this visit keeps anything: saves and the collection log. A `?seed=` test run keeps nothing. */
+const keep = fixedSeed === null;
+
+function savedRun(slot: number): GameState | null {
+  const text = loadRun(slot);
   if (text === null) return null;
   const run = restore(text);
-  if (!run) quarantineRun();
+  if (!run) quarantineRun(slot);
   return run;
 }
 
-const title = new TitleScreen(ui, batch, makeRandomSeedString(), fixedSeed === null ? savedRun() : null, {
-  resume: () => { if (title.saved) play(title.saved, false); },
-  start: (seed) => play(newGame(seed), true),
+/** Everything you have ever had your hands on. A test run fills a scratch copy and throws it away. */
+const log = keep ? restoreLog(loadLogText()) : emptyLog();
+const saveLog = (): void => { if (keep) storeLogText(serialiseLog(log)); };
+/** Seconds since the collection last looked at the run. */
+let sinceCollect = 0;
+
+let showCollection = false;
+const collection = new CollectionScreen(ui, batch, () => log, () => { showCollection = false; });
+
+const title = new TitleScreen(ui, batch, makeRandomSeedString(), Array.from({ length: SLOTS }, (_, i) => (keep ? savedRun(i) : null)), {
+  resume: (slot) => { const run = title.slots[slot]; if (run) play(run, false, slot); },
+  start: (slot, seed) => play(newGame(seed), true, slot),
+  erase: (slot) => { if (keep) clearRun(slot); title.slots[slot] = null; },
+  collection: () => { showCollection = true; },
+  collected: () => { const n = collectionCounts(log); return `${n.items.have + n.people.have + n.relics.have}/${n.items.of + n.people.of + n.relics.of}`; },
   reroll: makeRandomSeedString,
   muted: () => audio.muted,
 });
 
-function play(run: GameState, fresh: boolean): void {
-  const keep = fixedSeed === null;
+function play(run: GameState, fresh: boolean, slot: number): void {
   state = run;
   desk = new DeskScreen(run, ui, batch, {
-    morning: () => { if (keep) storeRun(serialise(run)); },
+    morning: () => {
+      if (keep) storeRun(slot, serialise(run));
+      if (collect(log, run)) saveLog();
+    },
     // A finished run cannot be resumed, even if the tab is closed on the result screen.
-    ended: () => { if (keep) clearRun(); },
+    ended: () => {
+      if (keep) clearRun(slot);
+      collect(log, run);
+      if (run.phase === 'won') log.wins += 1; else log.evictions += 1;
+      saveLog();
+    },
     over: () => {
       state = null;
       desk = null;
-      title.saved = null;
+      title.slots[slot] = null;
       title.seed = makeRandomSeedString();
     },
   }, feel);
-  if (fresh && keep) storeRun(serialise(run));
+  if (fresh) { log.runs += 1; saveLog(); }
+  if (fresh && keep) storeRun(slot, serialise(run));
 }
-if (fixedSeed !== null) play(newGame(fixedSeed), true);
+if (fixedSeed !== null) play(newGame(fixedSeed), true, 0);
 
 canvas.addEventListener('mousemove', (e) => {
   const p = renderer.toScreen(e.clientX, e.clientY);
@@ -113,7 +138,11 @@ let frames = 0;
 let fps = 0;
 let fpsClock = 0;
 function runFrame(dt: number, now: number): void {
-  if (desk) desk.update(dt);
+  if (desk && state) {
+    desk.update(dt);
+    // The collection looks at the run once a second; what it writes down stays true however often it looks.
+    if ((sinceCollect += dt) >= 1) { sinceCollect = 0; if (collect(log, state)) saveLog(); }
+  } else if (showCollection) collection.update(dt);
   else title.update(dt);
   if (ui.pressed) { audio.play('click'); ui.pressed = false; }
   renderer.render(now / 1000, dt);
@@ -142,6 +171,9 @@ Object.assign(window, {
     get state() { return state; },
     get desk() { return desk; },
     renderer, input, title, audio, feel,
+    /** The collection log, and game.openCollection() to look at it from the title screen. */
+    log,
+    openCollection() { showCollection = true; },
     get fps() { return fps; },
     /** Click at 480x270 screen coordinates on the next frame. */
     click(x: number, y: number) { input.mx = x; input.my = y; input.clicked = true; },

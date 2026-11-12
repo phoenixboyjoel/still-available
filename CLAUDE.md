@@ -19,8 +19,9 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   first-timer wins 0.8% and its median run pays two weeks. Rerun after changing rent, tiers or upgrades.
 - `npm run sim -- rent 0.87` — suggests a rent curve: each week set so that share of the knows-the-game runs
   still alive can pay. It prints the line for `src/content/run.ts` and writes nothing.
-- With no `?seed=` the game opens on the title screen and saves each morning to localStorage. A `?seed=`
-  run skips the title and never reads or writes the save, so test runs cannot clobber a real one.
+- With no `?seed=` the game opens on the title screen: three save slots, a seed field, and the COLLECTION. A run
+  saves to its slot each morning. A `?seed=` run skips the title and never reads or writes a save or the
+  collection log, so test runs cannot clobber real ones. `game.sleep()` skips the morning save too.
 
 ## After every change
 
@@ -31,7 +32,7 @@ coordinates, `game.fps`, `game.desk.view`, `game.spawn(archetype, item)`, `game.
 `game.schedule(threadId, 'asap')`, `game.drive(zone)`, `game.meet(meetupId)`, `game.meetOptions()`, `game.meetAct(key)`,
 `game.sleep()` (skip to tomorrow), `game.dive()`, `game.pile()`, `game.pull(id)`, `game.shoo()`, `game.leave()`,
 `game.place(id, x, y, rot)`, `game.pack()`, `game.endDay()` (bed, with rent on Sunday), `game.take(relicId)`,
-`game.relic(relicId)` (just hand me one), `game.buy(upgradeId)`, `game.shop()`. `game.state` and `game.desk` are null on the title screen; `game.title`, `game.audio` and `game.feel` are always there
+`game.relic(relicId)` (just hand me one), `game.buy(upgradeId)`, `game.shop()`. `game.state` and `game.desk` are null on the title screen; `game.title`, `game.log` (the collection), `game.openCollection()`, `game.audio` and `game.feel` are always there
 (`game.audio.running` is false until a real click or key press lets the browser start audio).
 Drive it with `game.click(x, y); game.advance(seconds)`: a hidden preview tab pauses
 requestAnimationFrame, so clicks do not land until you advance, and screenshots lag a frame (wait 1s). Wait a second after an edit before driving the page: Vite
@@ -72,6 +73,10 @@ reloads it and wipes the run.
   new upgrade effect is a hook and a call site, the same as a relic. Buying is `src/sim/upgrades.ts`.
 - Anything that takes a listed item out of `state.inventory` must call `releaseStock()` (`src/sim/world.ts`), or chats
   about it stay open with nothing behind them. `settle()` does it for a sale.
+- The collection log (`src/collection.ts`, pure; drawn by `src/screens/collection.ts`) is what you have ever owned,
+  met or held, across runs. `collect()` only records facts that stay true however often it looks, so it is called
+  every second and never counts twice; the three tallies (runs, wins, evictions) are bumped once in `main.ts`.
+  It reads the run and never changes it. A new kind of thing to collect is a field there, not a call from `src/sim`.
 - Saves are `src/sim/save.ts` (pure) and `src/storage.ts` (localStorage). Anything added to `GameState` must
   survive `JSON.stringify`; bump `SAVE_VERSION` when the shape changes so old saves are refused, not misread.
 - Adding a character or item: add the file, register it in `archetypes.ts` / `items.ts` (and its
