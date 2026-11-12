@@ -7,7 +7,7 @@ import { REAL_ONE_HIGH, nudgeLine, openingLine, roundPrice } from './negotiation
 import { relicSum } from './relics.ts';
 import type { Said } from './negotiation.ts';
 import type { PRNG } from './prng.ts';
-import { fitsIn, interest, plainGoods, reveal, roomFor, worth } from './stock.ts';
+import { aThing, fitsIn, interest, plainGoods, reveal, roomFor, worth } from './stock.ts';
 import { SCENE_XP, TICKS_PER_DAY } from './types.ts';
 import type { Contact, GameState, ItemState, Ledger, Meetup, OwnedItem, Person, SceneId, StatId, Thread, Tone } from './types.ts';
 
@@ -42,7 +42,7 @@ export function rollPerson(rng: PRNG, archetypeId: string, listPrice: number, ba
   // What else is on their profile is always junk; it also keeps week one dealing as it did before tiers.
   const others = rng.shuffle(Object.values(ITEMS).filter((i) => i.tier === 1).map((i) => i.name)).slice(0, 3);
   return {
-    name: known?.name ?? `${rng.pick(FIRST_NAMES)} ${rng.pick([...LAST_INITIALS])}.`,
+    name: known?.name ?? `${rng.pick(a.names ?? FIRST_NAMES)} ${rng.pick([...LAST_INITIALS])}.`,
     archetype: archetypeId,
     role: a.role,
     style: known?.style ?? rng.pick(a.styles),
@@ -249,8 +249,8 @@ export function settle(state: GameState, thread: Thread): void {
         const where = roomFor(state, gift.id);
         if (where) {
           own(state, plainGoods(gift.id, { listed: 'fair', cond: 'fair' }), 0, state.zone !== HOME && fitsIn(state, gift.id, 'trunk') ? 'trunk' : where);
-          note(state, thread, `They threw in a ${gift.name} for free.`, 'rare');
-        } else note(state, thread, `They offered you a ${gift.name} too, but you had no room.`, 'plain');
+          note(state, thread, `They threw in ${aThing(gift.id)} for free.`, 'rare');
+        } else note(state, thread, `They offered you ${aThing(gift.id)} too, but you had no room.`, 'plain');
       } else if (p.role === 'seller') {
         note(state, thread, 'They will message you first next time they have something.', 'rare');
       }

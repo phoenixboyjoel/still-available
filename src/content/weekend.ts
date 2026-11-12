@@ -96,8 +96,9 @@ export const WEEKEND_NOTES = {
   arrive: 'You climb in. It is worse than it looked.',
   glass: 'You sweep the glass aside.',
   cut: 'Glass. You cut your hand open.',
-  broke: 'The {item} comes out in pieces.',
-  rescued: 'You pull out a {item}.',
+  broke: 'The {item} did not survive the trip out.',
+  // {thing} comes with its article: a lamp, an old guitar, some vhs tapes.
+  rescued: 'You pull out {thing}.',
   relic: 'Right at the bottom: something odd. You pocket it.',
   raccoon: 'A raccoon climbs out and stares at you.',
   bite: 'The raccoon bites you. You yell.',

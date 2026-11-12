@@ -31,6 +31,12 @@ export function claimedWorth(g: ItemState): number {
   return worth({ ...g, cond: g.listed, defects: [], dirty: false, fake: false });
 }
 
+/** The item's name with its article: "a lamp", "an old guitar", "some vhs tapes". */
+export function aThing(itemId: string): string {
+  const name = ITEMS[itemId].name;
+  return `${name.endsWith('s') ? 'some' : /^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+}
+
 /** A plain example of an item, for starter stock, gifts, tests and the debug hook. */
 export function plainGoods(itemId: string, over: Partial<ItemState> = {}): ItemState {
   return { itemId, listed: 'good', cond: 'good', defects: [], dirty: false, fake: false, noise: 0.5, ...over };

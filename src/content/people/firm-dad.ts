@@ -5,6 +5,7 @@ import type { ArchetypeDef } from '../../sim/types.ts';
 export const firmDad: ArchetypeDef = {
   id: 'firmDad',
   label: 'Firm-Price Dad',
+  names: ['Gary', 'Dale', 'Rick', 'Doug', 'Terry', 'Randy', 'Wayne', 'Keith', 'Russ', 'Marv', 'Lou'],
   role: 'seller',
   styles: ['caps', 'caps', 'plain'],
   patience: [5, 7],

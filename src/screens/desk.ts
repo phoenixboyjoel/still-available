@@ -13,7 +13,7 @@ import { AMBIENT, Batch, FLAT, RELIEF } from '../render/batch.ts';
 import { diveBlock, startDive } from '../sim/dive.ts';
 import { act, canMove, clockText, dayOver, flip, flipOptions, moveItem, openThread, optionsFor, setPrice, wait } from '../sim/game.ts';
 import { agenda, drive, driveBlock, meetAct, meetBlock, meetOptions, meetupFor, reachable, schedule, slotOptions, startMeeting, travelTicks, zoneName } from '../sim/meetup.ts';
-import { describe, guess, interest, quality, sight, space, spaceUsed } from '../sim/stock.ts';
+import { aThing, describe, guess, interest, quality, sight, space, spaceUsed } from '../sim/stock.ts';
 import { DAY_NAMES, STAT_IDS, TICKS_PER_DAY } from '../sim/types.ts';
 import { buyUpgrade, nextUpgrade, upgradeBlock, upgradeLevel } from '../sim/upgrades.ts';
 import { endDay, rentDueTonight, takeRelic } from '../sim/week.ts';
@@ -246,7 +246,8 @@ export class DeskScreen {
     ui.label('PALBOOK BAZAAR', x + 6, 12, C.orange);
     ui.lcd(x + 96, 10, w - 102, 11, C.cream);
     const url = { feed: 'bazaar', inbox: 'inbox', chat: 'inbox/chat', profile: 'people', stock: 'selling', item: 'selling/item', gear: 'upgrades', map: 'maps', meet: 'maps/here', dive: 'maps/bins' }[this.page];
-    ui.label(`palbook.biz/${url}`, x + 100, 12, C.grey0);
+    // On rent night and after, the landlord has the screen, whatever page was open before.
+    ui.label(`palbook.biz/${this.state.phase === 'play' ? url : 'home'}`, x + 100, 12, C.grey0);
     b.rect(x + 3, 23, w - 6, 208, C.black);
     b.rect(x + 4, 24, w - 8, 206, C.lcd);
 
@@ -440,7 +441,7 @@ export class DeskScreen {
     ui.label(zoneName(m.zone).slice(0, 11), x + 40, y + 4, C.teal0);
     ui.label(t.person.name.slice(0, 9), x + 112, y + 4, C.plum1);
     if (ui.over(x, y, w - 62, 16)) {
-      const what = t.person.role === 'seller' ? `Buying a ${ITEMS[t.itemId].name} for $${t.dealPrice}.` : `Selling your ${ITEMS[t.itemId].name} for $${t.dealPrice}.`;
+      const what = t.person.role === 'seller' ? `Buying ${aThing(t.itemId)} for $${t.dealPrice}.` : `Selling your ${ITEMS[t.itemId].name} for $${t.dealPrice}.`;
       ui.hint = `${what} ${m.pickup ? 'They come to you.' : 'You go to them.'}${late ? ' You cannot make it in time.' : ''}`;
     }
     const block = meetBlock(state, m);
@@ -668,7 +669,7 @@ export class DeskScreen {
       if (t.outcome === 'open' && t.replyBy !== null) ui.label(`BY ${clockText(t.replyBy)}`, x + 160, y + 4, t.replyBy - state.tick <= 2 ? C.red1 : C.teal1);
       ui.labelRight(t.outcome === 'open' ? `$${t.person.price}` : OUTCOME_TAG[t.outcome], x + w - 4, y + 4, t.outcome === 'open' ? C.red1 : C.grey0);
       if (hot) {
-        ui.hint = t.person.role === 'seller' ? `You are buying a ${ITEMS[t.itemId].name}.` : `They want your ${ITEMS[t.itemId].name}.`;
+        ui.hint = t.person.role === 'seller' ? `You are buying ${aThing(t.itemId)}.` : `They want your ${ITEMS[t.itemId].name}.`;
         if (ui.input.clicked) this.openChat(t);
       }
     });
@@ -824,7 +825,8 @@ export class DeskScreen {
     const due = agenda(state).some((m) => m.day === state.day && state.tick >= m.tick - 4);
     const flash = due && Math.floor(this.time * 2) % 2 === 0;
     if (ui.button(MID.x + 122, y, 28, 26, flash ? 'MAP!' : 'MAP', true, due ? 'Someone is expecting you soon.' : 'The town, and where you have to be.')) this.go('map');
-    state.threads.slice(-2).forEach((t, i) => {
+    // The two newest chats still going, plus the one on screen. A chat that is over lives in the inbox.
+    state.threads.filter((t) => t.outcome === 'open' || t.outcome === 'agreed' || (this.page === 'chat' && this.activeThread === t.id)).slice(-2).forEach((t, i) => {
       const x = MID.x + 152 + i * 51;
       const active = this.page === 'chat' && this.activeThread === t.id;
       ui.panel(x, y, 50, 26, active ? C.red2 : C.red0, active ? C.red3 : C.red1, C.plum2);

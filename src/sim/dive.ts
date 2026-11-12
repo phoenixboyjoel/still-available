@@ -4,7 +4,7 @@ import { DIVE, DUMP_HABITS, DUMP_LUCKY_HABITS, FRAGILE, GLASS_SHAPES, ITEM_SHAPE
 import type { Cells } from '../content/weekend.ts';
 import type { PRNG } from './prng.ts';
 import { grantRelic, relicSum, rollRelics } from './relics.ts';
-import { rollGoods, space, spaceUsed } from './stock.ts';
+import { aThing, rollGoods, space, spaceUsed } from './stock.ts';
 import { TICKS_PER_DAY } from './types.ts';
 import type { Dive, GameState, Piece, Rescued, Tone } from './types.ts';
 import { advance, gainStat, news, own, weighted } from './world.ts';
@@ -290,7 +290,7 @@ export function pull(state: GameState, pieceId: number): boolean {
   else if (p.goods) {
     const name = ITEMS[p.goods.itemId].name;
     if (crushed) { dive.heat += DIVE.breakNoise; tellDive(dive, WEEKEND_NOTES.broke.replace('{item}', name), 'bad'); }
-    else { dive.haul.push({ id: p.id, goods: p.goods, rot: 0, at: null }); tellDive(dive, WEEKEND_NOTES.rescued.replace('{item}', name), 'good'); }
+    else { dive.haul.push({ id: p.id, goods: p.goods, rot: 0, at: null }); tellDive(dive, WEEKEND_NOTES.rescued.replace('{thing}', aThing(p.goods.itemId)), 'good'); }
   }
   if (cut) {
     dive.stamina = Math.max(0, dive.stamina - DIVE.cut);

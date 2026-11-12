@@ -82,6 +82,8 @@ export interface FaceHints {
 export interface ArchetypeDef {
   id: string;
   label: string;
+  /** First names this character can have, when the label says who they are. Everyone else draws from FIRST_NAMES. */
+  names?: string[];
   role: Role;
   styles: TypingStyle[];
   /** Messages they will put up with, rolled inclusive. */

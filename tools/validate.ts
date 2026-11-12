@@ -30,7 +30,7 @@ const err = (m: string): void => { errors.push(m); };
 const MAX_ANSWER = 36;
 /** Longest tactic name that still fits a reply button with a 3-digit price after it. */
 const MAX_LABEL = 9;
-const SLOTS = /\{(?!item\}|price\}|offer\}|kin\}|issue\}|rent\}|short\}|relic\})/;
+const SLOTS = /\{(?!item\}|price\}|offer\}|kin\}|issue\}|rent\}|short\}|relic\}|thing\})/;
 
 const checkText = (where: string, text: string): void => {
   if (text.trim().length === 0) err(`${where}: empty line`);

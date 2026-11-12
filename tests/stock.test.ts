@@ -5,7 +5,7 @@ import { ITEMS } from '../src/content/items.ts';
 import { act, closeNow, flip, flipOptions, moveItem, newGame, nextDay, openThread, optionsFor, setPrice, spawn, wait } from '../src/sim/game.ts';
 import { agenda, drive, meetAct, meetBlock, meetOptions, schedule, slotOptions, startMeeting } from '../src/sim/meetup.ts';
 import { PRNG } from '../src/sim/prng.ts';
-import { describe, feedTiers, guess, interest, issues, partsCost, plainGoods, spaceUsed, worth } from '../src/sim/stock.ts';
+import { aThing, describe, feedTiers, guess, interest, issues, partsCost, plainGoods, spaceUsed, worth } from '../src/sim/stock.ts';
 import { CATEGORIES, TICKS_PER_DAY } from '../src/sim/types.ts';
 import type { GameState, OwnedItem } from '../src/sim/types.ts';
 import { own } from '../src/sim/world.ts';
@@ -59,6 +59,22 @@ suite('items', () => {
     expect(bad[1]).toBeGreaterThanOrEqual(0);
     expect(good[2]).toBe(0);
     for (const w of [good, bad, plain]) expect(w[0] + w[1] + w[2]).toBeCloseTo(1, 6);
+  });
+
+  it('item names take the article that fits them', () => {
+    expect(aThing('lamp')).toBe('a brass lamp');
+    expect(aThing('guitar')).toBe('an old guitar');
+    expect(aThing('tapes')).toBe('some vhs tapes');
+    expect(aThing('speakers')).toBe('some speakers');
+  });
+
+  it('people whose label says who they are get a name to match', () => {
+    for (let s = 0; s < 40; s++) {
+      for (const l of newGame(`NAME-${s}`).listings) {
+        const names = ARCHETYPES[l.person.archetype].names;
+        if (names) expect(names).toContain(l.person.name.split(' ')[0]);
+      }
+    }
   });
 
   it('dear things draw fewer buyers and take dearer parts', () => {

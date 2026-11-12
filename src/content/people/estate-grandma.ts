@@ -4,6 +4,7 @@ import type { ArchetypeDef } from '../../sim/types.ts';
 export const estateGrandma: ArchetypeDef = {
   id: 'estateGrandma',
   label: 'Estate Grandma',
+  names: ['Barb', 'Lorraine', 'Deb', 'Sheila', 'Tina', 'Jo', 'Pat'],
   role: 'seller',
   styles: ['ellipses'],
   patience: [8, 10],

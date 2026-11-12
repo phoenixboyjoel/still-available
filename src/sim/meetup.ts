@@ -4,7 +4,7 @@ import { MEET_LINES, MEET_NOTES, STAY_OFFERS } from '../content/lines/meetup.ts'
 import { HOME, MEET, MORNING_TICK, SLOT_TICKS, TRAVEL, ZONES } from '../content/town.ts';
 import { REAL_ONE_HIGH, inVoice, roundPrice } from './negotiation.ts';
 import { relicMul, relicSum } from './relics.ts';
-import { claimedWorth, feedTiers, fitsIn, inspect, rollGoods, worth } from './stock.ts';
+import { aThing, claimedWorth, feedTiers, fitsIn, inspect, rollGoods, worth } from './stock.ts';
 import { TICKS_PER_DAY } from './types.ts';
 import type { GameState, Habits, Meeting, MeetOption, Meetup, OwnedItem, SlotOption, Thread } from './types.ts';
 import { acquire, advance, gainScene, gainStat, meetupGrace, news, note, releaseStock, say, settle } from './world.ts';
@@ -390,7 +390,7 @@ export function meetAct(state: GameState, key: string): boolean {
     const j = meeting.juicer!;
     if (key === 'buy' && acquire(state, t, j.goods, j.price)) {
       them(state, t, MEET_LINES.seller.juicerPaid);
-      news(state, `Picked up a ${ITEMS[j.goods.itemId].name} for $${j.price}.`, 'good');
+      news(state, `Picked up ${aThing(j.goods.itemId)} for $${j.price}.`, 'good');
     } else them(state, t, MEET_LINES.seller.juicerPass);
     meeting.stage = 'over';
     return true;
