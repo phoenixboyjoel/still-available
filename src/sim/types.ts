@@ -423,6 +423,8 @@ export interface GameState {
   dive: Dive | null;
   /** The last day you went through the bins, or -1. */
   divedOn: number;
+  /** The kit this run started from (content/kits.ts). */
+  kit: string;
   /** Ids of the relics you hold, oldest first. */
   relics: string[];
   /** Levels bought of each upgrade, by id. Missing means none. */

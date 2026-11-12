@@ -1,5 +1,6 @@
 import { ARCHETYPES } from './content/archetypes.ts';
 import { ITEMS } from './content/items.ts';
+import type { KitDef } from './content/kits.ts';
 import { RELICS } from './content/relics.ts';
 import { UPGRADES } from './content/upgrades.ts';
 import type { GameState } from './sim/types.ts';
@@ -57,6 +58,15 @@ export function collect(log: CollectionLog, state: GameState): boolean {
   if (state.weeksPaid > log.bestWeeks) { log.bestWeeks = state.weeksPaid; changed = true; }
   if (state.cash > log.bestCash) { log.bestCash = state.cash; changed = true; }
   return changed;
+}
+
+/** Whether this save file has earned a kit. */
+export function kitUnlocked(log: CollectionLog, kit: KitDef): boolean {
+  const u = kit.unlock;
+  if (!u) return true;
+  if (u.kind === 'weeks') return log.bestWeeks >= u.n;
+  if (u.kind === 'items') return Object.keys(log.items).filter((id) => id in ITEMS).length >= u.n;
+  return log.people[u.who]?.dealt === true;
 }
 
 export interface CollectionCount { have: number; of: number }

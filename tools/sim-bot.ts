@@ -14,6 +14,7 @@
 import { ARCHETYPES, RARITY_REAL } from '../src/content/archetypes.ts';
 import { ITEMS } from '../src/content/items.ts';
 import { RENT } from '../src/content/run.ts';
+import { KITS } from '../src/content/kits.ts';
 import { HOME, MEET } from '../src/content/town.ts';
 import { UPGRADES } from '../src/content/upgrades.ts';
 import { DIVE, SATURDAY } from '../src/content/weekend.ts';
@@ -281,9 +282,9 @@ interface Result {
 }
 
 /** One run, for `weeks` weeks or until the landlord ends it. */
-function playRun(seed: string, policy: Policy, weeks: number): Result {
+function playRun(seed: string, policy: Policy, weeks: number, kit?: string): Result {
   POLICY = policy;
-  const state = newGame(seed);
+  const state = newGame(seed, kit);
   const tally: Tally = { dives: 0, rescued: 0, upgrades: 0 };
   const out: Result = { cash: [], weeks: 0, stake: [], sales: [], bought: 0, sold: 0, blocked: [], dives: 0, rescued: 0, rep: 0, stock: 0, upgrades: 0, won: false, stalls: 0 };
   let soldBefore = 0;
@@ -400,12 +401,24 @@ function reportFullRuns(runs: number): void {
   }
 }
 
+/** Every kit, played by the bot that knows the game: how often it pays week one, and how often it wins. */
+function reportKits(runs: number): void {
+  for (const k of Object.values(KITS)) {
+    const results: Result[] = [];
+    for (let i = 0; i < runs; i++) results.push(playRun(`BOT-${i}`, SHARP, RENT.length, k.id));
+    const first = results.filter((r) => r.weeks >= 1).length;
+    const wins = results.filter((r) => r.won).length;
+    console.log(`${k.name.padEnd(14)} week one ${share(first, runs).padStart(4)}   won ${share(wins, runs).padStart(4)}   median weeks paid ${median(results.map((r) => r.weeks))}`);
+  }
+}
+
 // Reading argv without pulling in Node's type definitions.
 const args = ((globalThis as { process?: { argv: string[] } }).process?.argv ?? []).slice(2);
 const full = args.includes('full');
 const count = Number(args.find((a) => /^\d+$/.test(a)));
 const target = Number(args.find((a) => /^0\.\d+$/.test(a)));
-if (args.includes('rent')) suggestRent(count || 300, target || 0.87);
+if (args.includes('kits')) reportKits(count || 200);
+else if (args.includes('rent')) suggestRent(count || 300, target || 0.87);
 else if (full) reportFullRuns(count || 300);
 else reportWeekOne(count || 1000);
 // The item list is only here so a missing import shows up as a failed run, not a silent zero.

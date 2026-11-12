@@ -1,6 +1,7 @@
 import { ARCHETYPES, FEED_SIZE, SELLER_WEIGHTS } from '../content/archetypes.ts';
-import { FLIP_TICKS, HUSTLE_SAVING } from '../content/flipping.ts';
-import { ITEMS, SCENE_LABELS, STARTER_STOCK } from '../content/items.ts';
+import { FLIP_TICKS, HUSTLE_SAVING, STAT_XP } from '../content/flipping.ts';
+import { DEFAULT_KIT, KITS } from '../content/kits.ts';
+import { ITEMS, SCENE_LABELS } from '../content/items.ts';
 import { LANDLORD_NAME, LANDLORD_TEXTS } from '../content/lines/landlord.ts';
 import { PLAYER_OPEN } from '../content/lines/player.ts';
 import { RENT, REPORT_REP_PER_DAY, START_CASH } from '../content/run.ts';
@@ -12,8 +13,8 @@ import type { Said } from './negotiation.ts';
 import { PRNG } from './prng.ts';
 import { relicMul, relicSum } from './relics.ts';
 import { claimedWorth, defectDef, feedTiers, fitsIn, issues, partsCost, plainGoods, rollGoods, roomFor, trunkTakesLarge, worth } from './stock.ts';
-import { TICKS_PER_DAY } from './types.ts';
-import type { Contact, FlipAction, GameState, HaggleContext, Habits, ItemDef, ItemState, Listing, OwnedItem, TacticOption, Thread } from './types.ts';
+import { SCENE_XP, TICKS_PER_DAY } from './types.ts';
+import type { Contact, FlipAction, GameState, Habits, HaggleContext, ItemDef, ItemState, Listing, OwnedItem, SceneId, StatId, TacticOption, Thread } from './types.ts';
 import {
   advance, awaitReply, gainScene, gainStat, inquire, missMeetup, newLedger, newThread, news, own, rollPerson, say, settle, weighted,
 } from './world.ts';
@@ -62,16 +63,17 @@ function rollFeed(state: GameState): void {
   while (state.listings.length < size && tries++ < full * 4) add(weighted(rng, SELLER_WEIGHTS));
 }
 
-export function newGame(seed: string): GameState {
+export function newGame(seed: string, kitId: string = DEFAULT_KIT): GameState {
+  const kit = KITS[kitId] ?? KITS[DEFAULT_KIT];
   const zero = () => ({ level: 0, xp: 0 });
   const state: GameState = {
     seed,
     rng: new PRNG(seed),
     day: 0,
     tick: 0,
-    cash: START_CASH,
+    cash: kit.cash,
     rent: RENT[0],
-    rep: 0,
+    rep: kit.rep,
     scenes: { audioTech: zero(), home: zero(), vintage: zero(), tools: zero() },
     stats: { charm: zero(), eye: zero(), hustle: zero() },
     news: [],
@@ -82,19 +84,23 @@ export function newGame(seed: string): GameState {
     zone: HOME,
     meetups: [],
     meeting: null,
-    ledger: newLedger(START_CASH),
+    ledger: newLedger(kit.cash),
     dive: null,
     divedOn: -1,
-    relics: [],
+    kit: kit.id,
+    relics: [...kit.relics],
     upgrades: {},
     offer: null,
     phase: 'play',
     weeksPaid: 0,
-    totals: newLedger(START_CASH),
+    totals: newLedger(kit.cash),
     nextId: 1,
   };
   // The box of junk: sound enough, but nobody has wiped it down in years.
-  for (const itemId of STARTER_STOCK) own(state, plainGoods(itemId, { listed: 'fair', cond: 'fair', dirty: true }), 0, 'shelf');
+  for (const itemId of kit.stock) own(state, plainGoods(itemId, { listed: 'fair', cond: 'fair', dirty: true }), 0, 'shelf');
+  // What the kit already knows: a level, and the experience that level takes.
+  for (const [id, level] of Object.entries(kit.scenes)) state.scenes[id as SceneId] = { level, xp: level > 0 ? SCENE_XP[level - 1] : 0 };
+  for (const [id, level] of Object.entries(kit.stats)) state.stats[id as StatId] = { level, xp: level > 0 ? STAT_XP[level - 1] : 0 };
   rollFeed(state);
   landlordText(state);
   return state;

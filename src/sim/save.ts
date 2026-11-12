@@ -6,7 +6,7 @@ import type { GameState } from './types.ts';
  * same dice it would have had. Where the text is kept is the caller's business.
  */
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export function serialise(state: GameState): string {
   return JSON.stringify({ version: SAVE_VERSION, state: { ...state, rng: state.rng.getState() } });
@@ -25,7 +25,7 @@ export function restore(text: string): GameState | null {
   for (const k of ['day', 'tick', 'cash', 'rent', 'rep', 'nextId', 'weeksPaid']) if (typeof s[k] !== 'number' || !Number.isFinite(s[k])) return null;
   for (const k of ['inventory', 'listings', 'threads', 'contacts', 'meetups', 'news', 'relics']) if (!Array.isArray(s[k])) return null;
   for (const k of ['scenes', 'stats', 'ledger', 'totals', 'upgrades']) if (!isRecord(s[k])) return null;
-  if (typeof s.seed !== 'string' || typeof s.zone !== 'string' || s.phase !== 'play' || s.meeting !== null || s.dive !== null) return null;
+  if (typeof s.seed !== 'string' || typeof s.zone !== 'string' || typeof s.kit !== 'string' || s.phase !== 'play' || s.meeting !== null || s.dive !== null) return null;
   const rng = new PRNG(s.seed);
   rng.setState(words as number[]);
   // The shape was checked field by field above; the rest is data this build wrote itself.

@@ -14,6 +14,7 @@ import { PLAYER_LINES, TACTIC_LABELS } from '../src/content/lines/player.ts';
 import { RARITY_WEIGHTS, RELICS, RELIC_RARITIES, RELIC_VALUES } from '../src/content/relics.ts';
 import { RELIC_OFFER, RELIC_SLOTS, RENT, START_CASH } from '../src/content/run.ts';
 import { UPGRADES } from '../src/content/upgrades.ts';
+import { DEFAULT_KIT, KITS } from '../src/content/kits.ts';
 import { HOME, ROADS, SLOT_TICKS, ZONES } from '../src/content/town.ts';
 import { wrap } from '../src/ui/ui.ts';
 import { DIVE, FRAGILE, ITEM_SHAPES, JUNK, JUNK_WEIGHTS, SUNDAY_RULES, WEEKEND_NOTES } from '../src/content/weekend.ts';
@@ -302,6 +303,25 @@ for (const [id, u] of Object.entries(UPGRADES)) {
     }
   });
 }
+// Kits: the ways to start a run.
+if (!KITS[DEFAULT_KIT] || KITS[DEFAULT_KIT].unlock !== null) err('the default kit must exist and be unlocked from the start');
+for (const [id, k] of Object.entries(KITS)) {
+  const at = `kit ${id}`;
+  if (k.id !== id) err(`${at}: id field says "${k.id}"`);
+  checkText(at, k.name); checkText(at, k.text);
+  if (k.name.length > 14) err(`${at}: name is over 14 characters`);
+  if (wrap(k.text, 30).length > 4 || wrap(k.text, 30).some((l) => l.length > 30)) err(`${at}: text does not fit the card`);
+  if (k.unlock && (k.unlockText.trim() === '' || wrap(k.unlockText, 30).length > 2)) err(`${at}: needs unlock text of two lines at most`);
+  if (k.unlock?.kind === 'dealt' && !ARCHETYPES[k.unlock.who]) err(`${at}: unlock names an unknown person`);
+  if (k.unlock?.kind === 'weeks' && (k.unlock.n < 1 || k.unlock.n > RENT.length)) err(`${at}: unlock asks for weeks the run does not have`);
+  if (k.cash < 0 || k.cash >= RENT[0] * 2) err(`${at}: starting cash $${k.cash} is out of range`);
+  for (const item of k.stock) if (!ITEMS[item] || ITEMS[item].tier !== 1) err(`${at}: stock "${item}" is not a junk item`);
+  if (k.stock.reduce((n, item) => n + SIZE_UNITS[ITEMS[item]?.size ?? 'S'], 0) > SHELF_SPACE) err(`${at}: stock does not fit on the shelves`);
+  for (const r of k.relics) if (!RELICS[r]) err(`${at}: unknown relic "${r}"`);
+  for (const [scene, level] of Object.entries(k.scenes)) if (!SCENE_IDS.includes(scene as never) || level < 0 || level > 3) err(`${at}: scene ${scene} level is out of range`);
+  for (const level of Object.values(k.stats)) if (level < 0 || level > 3) err(`${at}: a stat level is out of range`);
+}
+
 // The trunk is drawn as a grid, one column per unit of room. It has to fit the screen with everything bought and found.
 const trunkAdd = (rows: Partial<Record<string, number>>[]): number => rows.reduce((n, r) => n + (r.trunkAdd ?? 0), 0);
 const widestTrunk = TRUNK_SPACE + trunkAdd(Object.values(RELIC_VALUES)) + trunkAdd(Object.values(UPGRADES).flatMap((u) => u.levels.map((l) => l.values)));
