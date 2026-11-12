@@ -18,7 +18,7 @@ export const DIVE = {
   /** Where the bins are. */
   zone: 'mill',
   /** Hours the trip to the bins eats, in ticks, however it goes. */
-  ticks: 8,
+  ticks: 4,
   cols: 8,
   rows: 5,
   layers: 3,

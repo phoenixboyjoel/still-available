@@ -55,7 +55,7 @@ export const COMBOS: Combo[] = [
 
 /** How a hot button or soft spot bends the reaction on top of the table. */
 export const HOT = { mood: -1, patience: -1, real: -15, concedeMul: 0 };
-export const SOFT = { mood: 1, patience: 0, real: 10, concedeAdd: 0.2 };
+export const SOFT = { mood: 1, patience: 0, real: 10, concedeAdd: 0.4 };
 
 /** Real One earned per answer rarity. Krillion rule: every right answer scores, deep cuts score more. */
 export const RARITY_REAL = { common: 5, uncommon: 12, rare: 22, superRare: 40, wrong: -12, insult: -20 } as const;
@@ -65,7 +65,7 @@ export const RARITY_LEVEL = { common: 0, uncommon: 1, rare: 2, superRare: 3, wro
 
 /** Who shows up. Weights, not counts. */
 export const SELLER_WEIGHTS: Record<string, number> = { firmDad: 3, gearEvangelist: 2, estateGrandma: 2, resellerShark: 2 };
-export const BUYER_WEIGHTS: Record<string, number> = { lowballer: 4, ghoster: 3, freebieSeeker: 2, scammer: 2 };
+export const BUYER_WEIGHTS: Record<string, number> = { lowballer: 4, ghoster: 3, freebieSeeker: 2, scammer: 1 };
 export const FEED_SIZE = 8;
 
 export const FIRST_NAMES = ['Gary', 'Dale', 'Rick', 'Doug', 'Terry', 'Randy', 'Wayne', 'Keith', 'Barb', 'Lorraine', 'Deb', 'Russ', 'Sheila', 'Marv', 'Tina', 'Lou', 'Pat', 'Jo'];

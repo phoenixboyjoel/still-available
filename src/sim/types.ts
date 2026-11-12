@@ -411,7 +411,7 @@ export interface GameState {
   rng: PRNG;
   /** 0 = Monday. */
   day: number;
-  /** 15-minute ticks since 8:00. The day ends at TICKS_PER_DAY. */
+  /** Half-hour ticks since 8:00. The day ends at TICKS_PER_DAY. */
   tick: number;
   cash: number;
   rent: number;
@@ -463,7 +463,10 @@ export interface TacticOption {
   wide: boolean;
 }
 
-export const TICKS_PER_DAY = 56;
+/** A day is 8:00 to 20:00. It was 56 quarter-hours until 2026-11-11; the critic timed a run at nine hours. */
+export const TICKS_PER_DAY = 24;
+/** Minutes of game clock in one tick. */
+export const TICK_MINUTES = 30;
 export const DAY_NAMES = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
 /** Scene XP needed to reach level 1, 2, 3. */
 export const SCENE_XP = [3, 7, 12];

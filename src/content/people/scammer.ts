@@ -13,7 +13,7 @@ export const scammer: ArchetypeDef = {
   limitPct: [1.5, 1.5],
   startMood: [1, 1],
   startReal: [50, 50],
-  replyWindow: 8,
+  replyWindow: 6,
   noShow: 0,
   doorHaggle: 0,
   reactions: {},

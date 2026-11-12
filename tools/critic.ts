@@ -55,11 +55,11 @@ export const BAR = {
   bloat: { good: 1.75, ok: 2.5 },
   /** Share of runs the bot that knows the game should win. Joel chose about 1 in 3 (2026-11-11). */
   winRate: { good: [0.25, 0.45], ok: [0.15, 0.6] },
-  /** Weeks of rent a first-timer should pay in a middling run, at least. */
-  firstRunWeeks: { good: 3, ok: 2 },
-  /** Extra weeks paid by knowing the game, and by thinking at all, at least. */
-  skillWeeks: { good: 1.5, ok: 0.75 },
-  thinkWeeks: 0.3,
+  /** Share of the run's weeks a first-timer should pay in a middling run, at least. */
+  firstRunWeeks: { good: 0.5, ok: 0.25 },
+  /** Extra weeks paid by knowing the game, and by thinking at all, at least, as a share of the run's weeks. */
+  skillWeeks: { good: 0.18, ok: 0.09 },
+  thinkWeeks: 0.04,
   /** Share of rent nights that land within a quarter of the rent either way, at least. */
   close: { within: 0.25, good: 0.4, ok: 0.25 },
   /** Share of all evictions that happen in the one worst week, at most. */
@@ -227,12 +227,12 @@ export function review(play: (seed: string, who: Player, watch: Watch) => Played
 
   const firstWeeks = median(first.map((x) => x.r.weeks));
   const firstOne = first.filter((x) => x.r.weeks >= 1).length / runs;
-  say(atLeast(firstWeeks, BAR.firstRunWeeks), 'FIRST RUNS', `a careful first-timer pays ${firstWeeks} weeks of rent in a middling run (${pct(firstOne)} pay week one, ${pct(first.filter((x) => x.r.won).length / runs)} win)`, `${BAR.firstRunWeeks.good} weeks or more`);
+  say(atLeast(firstWeeks / RENT.length, BAR.firstRunWeeks), 'FIRST RUNS', `a careful first-timer pays ${firstWeeks} weeks of rent in a middling run (${pct(firstOne)} pay week one, ${pct(first.filter((x) => x.r.won).length / runs)} win)`, `${Math.ceil(BAR.firstRunWeeks.good * RENT.length)} of the ${RENT.length} weeks or more`);
 
   const skill = weeksOf(knows) - weeksOf(first), think = weeksOf(first) - weeksOf(clueless);
-  say(think < BAR.thinkWeeks ? 'SHITE' : atLeast(skill, BAR.skillWeeks), 'SKILL SHOWS',
-    `weeks paid: replies picked at random ${weeksOf(clueless).toFixed(1)}, careful ${weeksOf(first).toFixed(1)}, knows the game ${weeksOf(knows).toFixed(1)}`,
-    `+${BAR.thinkWeeks} for thinking, +${BAR.skillWeeks.good} for knowing`);
+  say(think / RENT.length < BAR.thinkWeeks ? 'SHITE' : atLeast(skill / RENT.length, BAR.skillWeeks), 'SKILL SHOWS',
+    `weeks paid: replies picked at random ${weeksOf(clueless).toFixed(1)}, careful ${weeksOf(first).toFixed(1)}, knows the game ${weeksOf(knows).toFixed(1)}; wins ${pct(clueless.filter((x) => x.r.won).length / runs)}, ${pct(first.filter((x) => x.r.won).length / runs)}, ${pct(winRate)}`,
+    `+${(BAR.thinkWeeks * RENT.length).toFixed(1)} weeks for thinking, +${(BAR.skillWeeks.good * RENT.length).toFixed(1)} for knowing`);
 
   // --- Tension.
   let nights = 0, close = 0, romps = 0;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHELF_SPACE, TRUNK_SPACE } from '../src/content/flipping.ts';
 import { COMBOS, STALL } from '../src/content/combos.ts';
+import { RELIC_VALUES } from '../src/content/relics.ts';
 import { UPGRADES } from '../src/content/upgrades.ts';
 import { flipOptions, newGame, nextDay, setPrice } from '../src/sim/game.ts';
 import { drive } from '../src/sim/meetup.ts';
@@ -93,7 +94,7 @@ describe('upgrades', () => {
     grantRelic(state, 'thermos');
     buyUpgrade(state, 'coffee');
     // The two stack, and holding both is a combo with a little more on top.
-    expect(relicSum(state, 'dayTicks')).toBe(4 + UPGRADES.coffee.levels[0].values.dayTicks! + COMBOS.nosleep.values.dayTicks!);
+    expect(relicSum(state, 'dayTicks')).toBe(RELIC_VALUES.thermos.dayTicks! + UPGRADES.coffee.levels[0].values.dayTicks! + COMBOS.nosleep.values.dayTicks!);
     grantRelic(state, 'toolbox');
     buyUpgrade(state, 'bench');
     expect(relicMul(state, 'repairMul')).toBeCloseTo(0.5 * UPGRADES.bench.levels[0].values.repairMul!, 6);

@@ -12,7 +12,7 @@ export const lowballer: ArchetypeDef = {
   limitPct: [0.7, 0.95],
   startMood: [0, 1],
   startReal: [40, 50],
-  replyWindow: 10,
+  replyWindow: 8,
   noShow: 0.12,
   doorHaggle: 0.45,
   reactions: {

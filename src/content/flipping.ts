@@ -18,44 +18,44 @@ export const SECOND_DEFECT_CHANCE = 0.25;
 /** What goes wrong, by category. `level` is the Scene level a repair needs. */
 export const DEFECTS: Record<Category, DefectDef[]> = {
   audio: [
-    { id: 'audio-crackle', label: 'a crackly volume knob', short: 'VOLUME KNOB', hit: 0.12, ticks: 3, parts: 0, level: 0 },
-    { id: 'audio-channel', label: 'one dead channel', short: 'DEAD CHANNEL', hit: 0.3, ticks: 6, parts: 10, level: 1 },
-    { id: 'audio-hum', label: 'a ground hum', short: 'GROUND HUM', hit: 0.2, ticks: 8, parts: 5, level: 2 },
+    { id: 'audio-crackle', label: 'a crackly volume knob', short: 'VOLUME KNOB', hit: 0.12, ticks: 2, parts: 0, level: 0 },
+    { id: 'audio-channel', label: 'one dead channel', short: 'DEAD CHANNEL', hit: 0.3, ticks: 3, parts: 10, level: 1 },
+    { id: 'audio-hum', label: 'a ground hum', short: 'GROUND HUM', hit: 0.2, ticks: 4, parts: 5, level: 2 },
   ],
   tech: [
-    { id: 'tech-button', label: 'a sticking button', short: 'BUTTON', hit: 0.12, ticks: 3, parts: 0, level: 0 },
-    { id: 'tech-port', label: 'a loose power jack', short: 'POWER JACK', hit: 0.25, ticks: 6, parts: 10, level: 1 },
-    { id: 'tech-screen', label: 'lines on the screen', short: 'SCREEN', hit: 0.35, ticks: 8, parts: 25, level: 2 },
+    { id: 'tech-button', label: 'a sticking button', short: 'BUTTON', hit: 0.12, ticks: 2, parts: 0, level: 0 },
+    { id: 'tech-port', label: 'a loose power jack', short: 'POWER JACK', hit: 0.25, ticks: 3, parts: 10, level: 1 },
+    { id: 'tech-screen', label: 'lines on the screen', short: 'SCREEN', hit: 0.35, ticks: 4, parts: 25, level: 2 },
   ],
   furniture: [
-    { id: 'furn-wobble', label: 'a wobbly leg', short: 'WOBBLY LEG', hit: 0.15, ticks: 3, parts: 0, level: 0 },
-    { id: 'furn-scratch', label: 'a deep scratch', short: 'SCRATCH', hit: 0.15, ticks: 5, parts: 5, level: 1 },
-    { id: 'furn-joint', label: 'a split joint', short: 'SPLIT JOINT', hit: 0.3, ticks: 8, parts: 10, level: 2 },
+    { id: 'furn-wobble', label: 'a wobbly leg', short: 'WOBBLY LEG', hit: 0.15, ticks: 2, parts: 0, level: 0 },
+    { id: 'furn-scratch', label: 'a deep scratch', short: 'SCRATCH', hit: 0.15, ticks: 3, parts: 5, level: 1 },
+    { id: 'furn-joint', label: 'a split joint', short: 'SPLIT JOINT', hit: 0.3, ticks: 4, parts: 10, level: 2 },
   ],
   decor: [
-    { id: 'decor-loose', label: 'a loose fitting', short: 'FITTING', hit: 0.12, ticks: 2, parts: 0, level: 0 },
-    { id: 'decor-stain', label: 'a stain that shows', short: 'STAIN', hit: 0.2, ticks: 5, parts: 5, level: 1 },
-    { id: 'decor-chip', label: 'a chip on the edge', short: 'CHIP', hit: 0.3, ticks: 7, parts: 10, level: 2 },
+    { id: 'decor-loose', label: 'a loose fitting', short: 'FITTING', hit: 0.12, ticks: 1, parts: 0, level: 0 },
+    { id: 'decor-stain', label: 'a stain that shows', short: 'STAIN', hit: 0.2, ticks: 3, parts: 5, level: 1 },
+    { id: 'decor-chip', label: 'a chip on the edge', short: 'CHIP', hit: 0.3, ticks: 4, parts: 10, level: 2 },
   ],
   media: [
-    { id: 'media-musty', label: 'a musty smell', short: 'SMELL', hit: 0.12, ticks: 3, parts: 0, level: 0 },
-    { id: 'media-sleeves', label: 'torn sleeves', short: 'SLEEVES', hit: 0.2, ticks: 5, parts: 5, level: 1 },
-    { id: 'media-water', label: 'water damage', short: 'WATER DAMAGE', hit: 0.35, ticks: 8, parts: 10, level: 2 },
+    { id: 'media-musty', label: 'a musty smell', short: 'SMELL', hit: 0.12, ticks: 2, parts: 0, level: 0 },
+    { id: 'media-sleeves', label: 'torn sleeves', short: 'SLEEVES', hit: 0.2, ticks: 3, parts: 5, level: 1 },
+    { id: 'media-water', label: 'water damage', short: 'WATER DAMAGE', hit: 0.35, ticks: 4, parts: 10, level: 2 },
   ],
   collectible: [
-    { id: 'coll-stuck', label: 'a stuck mechanism', short: 'MECHANISM', hit: 0.15, ticks: 4, parts: 0, level: 0 },
-    { id: 'coll-part', label: 'a missing small part', short: 'MISSING PART', hit: 0.25, ticks: 6, parts: 15, level: 1 },
-    { id: 'coll-crack', label: 'a hairline crack', short: 'CRACK', hit: 0.35, ticks: 8, parts: 10, level: 2 },
+    { id: 'coll-stuck', label: 'a stuck mechanism', short: 'MECHANISM', hit: 0.15, ticks: 2, parts: 0, level: 0 },
+    { id: 'coll-part', label: 'a missing small part', short: 'MISSING PART', hit: 0.25, ticks: 3, parts: 15, level: 1 },
+    { id: 'coll-crack', label: 'a hairline crack', short: 'CRACK', hit: 0.35, ticks: 4, parts: 10, level: 2 },
   ],
   tool: [
-    { id: 'tool-dull', label: 'a dull edge', short: 'DULL EDGE', hit: 0.12, ticks: 3, parts: 0, level: 0 },
-    { id: 'tool-cord', label: 'a frayed cord', short: 'FRAYED CORD', hit: 0.25, ticks: 4, parts: 10, level: 1 },
-    { id: 'tool-bearing', label: 'a grinding bearing', short: 'BEARING', hit: 0.3, ticks: 8, parts: 15, level: 2 },
+    { id: 'tool-dull', label: 'a dull edge', short: 'DULL EDGE', hit: 0.12, ticks: 2, parts: 0, level: 0 },
+    { id: 'tool-cord', label: 'a frayed cord', short: 'FRAYED CORD', hit: 0.25, ticks: 2, parts: 10, level: 1 },
+    { id: 'tool-bearing', label: 'a grinding bearing', short: 'BEARING', hit: 0.3, ticks: 4, parts: 15, level: 2 },
   ],
   appliance: [
-    { id: 'appl-knob', label: 'a missing knob', short: 'KNOB', hit: 0.1, ticks: 2, parts: 5, level: 0 },
-    { id: 'appl-seal', label: 'a perished seal', short: 'SEAL', hit: 0.2, ticks: 5, parts: 10, level: 1 },
-    { id: 'appl-motor', label: 'a tired motor', short: 'MOTOR', hit: 0.35, ticks: 8, parts: 20, level: 2 },
+    { id: 'appl-knob', label: 'a missing knob', short: 'KNOB', hit: 0.1, ticks: 1, parts: 5, level: 0 },
+    { id: 'appl-seal', label: 'a perished seal', short: 'SEAL', hit: 0.2, ticks: 3, parts: 10, level: 1 },
+    { id: 'appl-motor', label: 'a tired motor', short: 'MOTOR', hit: 0.35, ticks: 4, parts: 20, level: 2 },
   ],
 };
 
@@ -69,14 +69,14 @@ export const SIZE_UNITS: Record<Size, number> = { S: 1, M: 2, L: 4 };
 export const SHELF_SPACE = 12;
 export const TRUNK_SPACE = 4;
 
-/** Flip actions, in 15-minute ticks. Each Hustle level takes `HUSTLE_SAVING` off, down to one tick. */
-export const FLIP_TICKS = { clean: 2, photos: 2, title: 1 };
+/** Flip actions, in half-hour ticks. Each Hustle level takes `HUSTLE_SAVING` off, down to one tick. */
+export const FLIP_TICKS = { clean: 1, photos: 1, title: 1 };
 export const HUSTLE_SAVING = 0.15;
 
 /** Buyer interest in one of your listings. */
 export const INTEREST = {
   /** Expected messages a day for a fairly priced, bare listing at Rep 0. */
-  base: 1.5,
+  base: 2.5,
   /** Added per point of listing quality (clean, photos, title). */
   perQuality: 0.3,
   /** Price as a share of what it is really worth -> multiplier. Linear between points. */
@@ -101,14 +101,13 @@ export const TIERS = {
   value: [[5, 250], [250, 900], [900, 2600]] as [number, number][],
   /** Share of each tier among the morning's listings, week by week. Week one is junk only. */
   feed: [
-    [1, 0, 0], [0.85, 0.15, 0], [0.7, 0.3, 0], [0.55, 0.38, 0.07],
-    [0.45, 0.4, 0.15], [0.35, 0.42, 0.23], [0.3, 0.4, 0.3], [0.25, 0.4, 0.35],
+    [1, 0, 0], [0.5, 0.5, 0], [0.25, 0.5, 0.25], [0.1, 0.4, 0.5],
   ] as number[][],
   /** Each point of Rep moves this much of the feed between junk and the tiers already open that week. */
   repShift: 0.01,
   repShiftMax: 0.15,
   /** Buyers for dear things are rarer: a multiplier on interest. */
-  interest: [1, 0.7, 0.45],
+  interest: [1, 0.85, 0.7],
   /** Parts for a repair cost this many times the price on the defect. */
   parts: [1, 3, 8],
 };

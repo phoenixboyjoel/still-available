@@ -8,7 +8,7 @@ export const TUTORIAL_SEED = 'PRACTICE-WEEK';
 export const TUTORIAL: [id: string, text: string][] = [
   ['hello', 'Welcome. This is a practice week. Nothing here is saved, so poke at everything.'],
   ['rent', 'CASH is what you have. RENT is what you owe by Sunday night. Miss it and the run ends.'],
-  ['clock', 'Time is money too. Every message, drive and repair moves the clock. Days end at 22:00.'],
+  ['clock', 'Time is money too. Every message, drive and repair moves the clock. Days end at 20:00.'],
   ['feed', 'This is the FEED: things for sale near you. Click MESSAGE on the one in the yellow box.'],
   ['reply', 'Pick a reply. FAIR is a sensible offer. Mash any keys to type it, then press ENTER.'],
   ['gauges', 'Left bar: MOOD. Right bar: PATIENCE. Insults drain mood. Every reply drains patience.'],

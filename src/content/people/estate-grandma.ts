@@ -13,7 +13,7 @@ export const estateGrandma: ArchetypeDef = {
   limitPct: [0.5, 0.7],
   startMood: [1, 2],
   startReal: [40, 55],
-  replyWindow: 24,
+  replyWindow: 16,
   noShow: 0.02,
   doorHaggle: 0,
   stay: 0.55,
@@ -58,7 +58,7 @@ export const estateGrandma: ArchetypeDef = {
     {
       id: 'gran-harold',
       line: 'My Harold bought that the year we moved in. He carried it up the stairs himself, with his back, well, let me tell you about his back',
-      ticks: 5,
+      ticks: 3,
       scene: 'vintage',
       indulge: 'Anyway. Thank you for listening to an old woman. You remind me of my grandson.',
       cut: 'Oh. Yes. Of course. You young people are so busy.',
@@ -66,7 +66,7 @@ export const estateGrandma: ArchetypeDef = {
     {
       id: 'gran-photos',
       line: "Do you want to see a photo of it in the old house? I have to find the album. One moment. It's a big album",
-      ticks: 4,
+      ticks: 2,
       indulge: "There. Wasn't it a lovely room. I'm glad it's going to someone nice.",
       cut: "No no, that's alright dear.",
     },

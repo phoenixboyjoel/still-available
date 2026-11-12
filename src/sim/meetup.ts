@@ -5,7 +5,7 @@ import { HOME, MEET, MORNING_TICK, SLOT_TICKS, TRAVEL, ZONES } from '../content/
 import { REAL_ONE_HIGH, inVoice, roundPrice } from './negotiation.ts';
 import { relicMul, relicSum } from './relics.ts';
 import { aThing, claimedWorth, feedTiers, fitsIn, inspect, rollGoods, worth } from './stock.ts';
-import { TICKS_PER_DAY } from './types.ts';
+import { TICK_MINUTES, TICKS_PER_DAY } from './types.ts';
 import type { GameState, Habits, Meeting, MeetOption, Meetup, OwnedItem, SlotOption, Thread } from './types.ts';
 import { acquire, advance, gainScene, gainStat, meetupGrace, news, note, releaseStock, say, settle } from './world.ts';
 
@@ -13,7 +13,7 @@ import { acquire, advance, gainScene, gainStat, meetupGrace, news, note, release
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const clock = (tick: number): string => {
-  const mins = 8 * 60 + tick * 15;
+  const mins = 8 * 60 + tick * TICK_MINUTES;
   return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 };
 /** What a seller who asks you to stay tends to have lying around: decent, dusty, honestly described. */

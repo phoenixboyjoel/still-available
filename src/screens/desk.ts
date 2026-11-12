@@ -17,7 +17,7 @@ import { act, canMove, clockText, dayOver, flip, flipOptions, moveItem, openThre
 import { agenda, drive, driveBlock, meetAct, meetBlock, meetOptions, meetupFor, reachable, schedule, slotOptions, startMeeting, travelTicks, zoneName } from '../sim/meetup.ts';
 import { activeCombos } from '../sim/relics.ts';
 import { aThing, describe, guess, inStall, interest, quality, sight, space, spaceUsed } from '../sim/stock.ts';
-import { DAY_NAMES, STAT_IDS, TICKS_PER_DAY } from '../sim/types.ts';
+import { DAY_NAMES, STAT_IDS, TICK_MINUTES, TICKS_PER_DAY } from '../sim/types.ts';
 import { buyUpgrade, nextUpgrade, upgradeBlock, upgradeLevel } from '../sim/upgrades.ts';
 import { endDay, rentDueTonight, takeRelic } from '../sim/week.ts';
 import type { GameState, ItemState, Meetup, Outcome, OwnedItem, Person, TacticOption, Thread, Tone } from '../sim/types.ts';
@@ -318,7 +318,7 @@ export class DeskScreen {
     const led = state.ledger;
     ui.labelCentre(`${DAY_NAMES[state.day % 7]} IS OVER`, MID.x, MID.w, 32, C.plum1, 2);
     const diff = state.cash - led.startCash;
-    const hours = `${Math.floor(led.driven / 4)}h ${String((led.driven % 4) * 15).padStart(2, '0')}m`;
+    const hours = `${Math.floor((led.driven * TICK_MINUTES) / 60)}h ${String((led.driven * TICK_MINUTES) % 60).padStart(2, '0')}m`;
     const tomorrow = agenda(state).filter((m) => m.day === state.day + 1);
     const left = 6 - (state.day % 7);
     const rows: [string, string, number][] = [
@@ -392,7 +392,7 @@ export class DeskScreen {
     ui.labelCentre(won ? 'PAID IN FULL' : 'EVICTED', MID.x, MID.w, 29, won ? C.teal0 : C.red1, 2);
     const last = [...state.news].reverse().find((n) => n.text.startsWith(LANDLORD_NAME));
     wrap(last ? `"${last.text.slice(LANDLORD_NAME.length + 2)}"` : '', 39).slice(0, 3).forEach((l, i) => ui.labelCentre(l, MID.x, MID.w, 49 + i * 9, C.plum1));
-    const hours = `${Math.floor(t.driven / 4)}h ${String((t.driven % 4) * 15).padStart(2, '0')}m`;
+    const hours = `${Math.floor((t.driven * TICK_MINUTES) / 60)}h ${String((t.driven * TICK_MINUTES) % 60).padStart(2, '0')}m`;
     const rows: [string, string, number][] = [
       ['WEEKS PAID', `${state.weeksPaid} of ${RENT.length}`, C.plum1],
       ['LASTED', `${state.day + 1} day${state.day === 0 ? '' : 's'}`, C.plum1],
@@ -443,7 +443,7 @@ export class DeskScreen {
       if (hot) {
         const block = driveBlock(state, z.id);
         const who = due.map((m) => `${state.threads.find((t) => t.id === m.threadId)?.person.name ?? '?'} at ${clockText(m.tick)}`).join(', ');
-        ui.hint = block ? `${z.name}. ${who || 'Nothing booked here.'}` : `Drive to ${z.name}: ${travelTicks(state, state.zone, z.id) * 15} minutes. ${who}`;
+        ui.hint = block ? `${z.name}. ${who || 'Nothing booked here.'}` : `Drive to ${z.name}: ${travelTicks(state, state.zone, z.id) * TICK_MINUTES} minutes. ${who}`;
         if (ui.input.clicked && !block) drive(state, z.id);
       }
     }
@@ -464,13 +464,13 @@ export class DeskScreen {
     ui.label('SAT', x + 4, y + 4, C.plum1);
     ui.label(zoneName(DIVE.zone), x + 28, y + 4, C.teal0);
     ui.label('THE BINS', x + 114, y + 4, C.plum1);
-    const hours = `${(DIVE.ticks * 15) / 60} hours`;
+    const hours = `${(DIVE.ticks * TICK_MINUTES) / 60} hours`;
     if (ui.over(x, y, w - 62, 16)) ui.hint = `The dumpsters are full. Dig through them for free stock. Takes ${hours}. Once today.`;
     const block = diveBlock(state);
     if (block === '') {
       if (ui.button(x + w - 60, y + 1, 58, 14, 'DIVE IN', true, `Climb in. Takes ${hours} of the day.`)) startDive(state);
     } else if (state.zone !== DIVE.zone && driveBlock(state, DIVE.zone) === '') {
-      const mins = travelTicks(state, state.zone, DIVE.zone) * 15;
+      const mins = travelTicks(state, state.zone, DIVE.zone) * TICK_MINUTES;
       if (ui.button(x + w - 60, y + 1, 58, 14, `GO ${mins}M`, true, `Drive to ${zoneName(DIVE.zone)}. ${mins} minutes.`)) drive(state, DIVE.zone);
     } else ui.button(x + w - 60, y + 1, 58, 14, 'LATER', false, `Not now: ${block}.`);
   }
@@ -496,7 +496,7 @@ export class DeskScreen {
       const early = state.tick < m.tick ? ` You'll wait until ${clockText(m.tick)}.` : '';
       if (ui.button(x + w - 60, y + 1, 58, 14, 'MEET', true, `Go to the door.${early}`)) startMeeting(state, m.id);
     } else if (far && driveBlock(state, m.zone) === '') {
-      const mins = travelTicks(state, state.zone, m.zone) * 15;
+      const mins = travelTicks(state, state.zone, m.zone) * TICK_MINUTES;
       if (ui.button(x + w - 60, y + 1, 58, 14, `GO ${mins}M`, true, `Drive to ${zoneName(m.zone)}. ${mins} minutes.`)) drive(state, m.zone);
     } else ui.button(x + w - 60, y + 1, 58, 14, today ? 'WAIT' : 'LATER', false, `Not now: ${block}.`);
   }
@@ -686,7 +686,7 @@ export class DeskScreen {
     const work = flipOptions(state, o);
     if (work.length === 0) ui.label('Nothing left to do to it.', x, 164, C.teal0);
     work.slice(0, 6).forEach((f, i) => {
-      const cost = `${f.ticks * 15} minutes${f.parts ? `, $${f.parts} in parts` : ''}.`;
+      const cost = `${f.ticks * TICK_MINUTES} minutes${f.parts ? `, $${f.parts} in parts` : ''}.`;
       const hint = f.enabled ? `${f.hint} ${cost}` : `Not now: ${f.why}.`;
       if (ui.button(x + (i % 2) * 120, 161 + Math.floor(i / 2) * 16, 118, 14, f.label, f.enabled, hint)) flip(state, o.uid, f.action);
     });
@@ -859,7 +859,7 @@ export class DeskScreen {
     }
     if (t.pending?.kind === 'tangent') {
       opts.forEach((o, i) => {
-        const hint = i === 0 ? `Let them talk. Costs ${o.ticks * 15} minutes, earns respect.` : "Save the time. They won't love it.";
+        const hint = i === 0 ? `Let them talk. Costs ${o.ticks * TICK_MINUTES} minutes, earns respect.` : "Save the time. They won't love it.";
         if (ui.button(x + i * 122, 190, 120, 18, o.label, o.enabled, o.enabled ? hint : `Not now: ${o.why}.`)) pick(o);
       });
       ui.labelCentre("They're off on one.", x, w, 214, C.cream);
@@ -867,7 +867,7 @@ export class DeskScreen {
     }
     opts.forEach((o, i) => {
       const bx = x - 1 + (i % 4) * 61, by = 179 + Math.floor(i / 4) * 17;
-      const cost = o.ticks > 1 ? ` (${o.ticks * 15} min)` : '';
+      const cost = o.ticks > 1 ? ` (${o.ticks * TICK_MINUTES} min)` : '';
       const hint = o.enabled ? `"${o.line}"${cost}` : `Not now: ${o.why}.`;
       if (ui.button(bx, by, 60, 15, o.label, o.enabled, hint)) pick(o);
     });

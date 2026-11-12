@@ -30,19 +30,19 @@ suite('items', () => {
   });
 
   it('week one is junk only; dearer stock arrives with the weeks and never before its week', () => {
-    const seen = [0, 0, 0, 0, 0, 0, 0, 0].map(() => [0, 0, 0]);
+    const seen = TIERS.feed.map(() => [0, 0, 0]);
     for (let s = 0; s < 12; s++) {
       const state = newGame(`TIER-${s}`);
-      for (let day = 0; day < 56; day++) {
+      for (let day = 0; day < TIERS.feed.length * 7; day++) {
         for (const l of state.listings) seen[Math.floor(day / 7)][ITEMS[l.itemId].tier - 1] += 1;
         nextDay(state);
       }
     }
     expect(seen[0][1] + seen[0][2]).toBe(0);
     expect(seen[1][1]).toBeGreaterThan(0);
-    for (let w = 0; w < 3; w++) expect(seen[w][2]).toBe(0);
-    expect(seen[7][2]).toBeGreaterThan(seen[3][2]);
-    expect(seen[7][0] / (seen[7][0] + seen[7][1] + seen[7][2])).toBeLessThan(0.6);
+    for (let w = 0; w < 2; w++) expect(seen[w][2]).toBe(0);
+    expect(seen[3][2]).toBeGreaterThan(seen[2][2]);
+    expect(seen[3][0] / (seen[3][0] + seen[3][1] + seen[3][2])).toBeLessThan(0.6);
   });
 
   it('Rep moves the feed toward dearer stock, but cannot open a tier early', () => {
@@ -332,9 +332,13 @@ suite('working on stock', () => {
   it('Hustle levels up by doing the work, and makes it quicker', () => {
     const state = newGame('HUSTLE');
     const o = stock(state, 'drill');
-    const slow = flipOptions(state, o).find((f) => f.action === 'clean')!.ticks;
+    // A long repair, because a one-tick job has nothing left to save.
+    o.defects = ['tool-bearing'];
+    const fix = (): number => flipOptions(state, o).find((f) => f.action === 'fix:tool-bearing')!.ticks;
+    const slow = fix();
     state.stats.hustle.level = 3;
-    expect(flipOptions(state, o).find((f) => f.action === 'clean')!.ticks).toBeLessThan(slow);
+    expect(fix()).toBeLessThan(slow);
+    o.defects = [];
     state.stats.hustle.level = 0;
     for (const item of state.inventory) for (const f of flipOptions(state, item)) flip(state, item.uid, f.action);
     expect(state.stats.hustle.xp).toBeGreaterThanOrEqual(STAT_XP[0]);

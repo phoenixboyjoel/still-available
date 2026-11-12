@@ -12,7 +12,7 @@ export const gearEvangelist: ArchetypeDef = {
   limitPct: [0.6, 0.75],
   startMood: [0, 1],
   startReal: [25, 40],
-  replyWindow: 16,
+  replyWindow: 12,
   noShow: 0.02,
   doorHaggle: 0,
   stay: 0.5,
@@ -95,7 +95,7 @@ export const gearEvangelist: ArchetypeDef = {
     {
       id: 'gear-three-hours',
       line: 'Since you asked about the {item}, you need the whole history. So in 1978 the engineers split into two camps...',
-      ticks: 12,
+      ticks: 6,
       scene: 'audioTech',
       indulge: '...and THAT is why the crossover matters. Anyway. You listened. Nobody listens.',
       cut: 'Right. Sure. Busy. Everyone is busy.',
@@ -103,7 +103,7 @@ export const gearEvangelist: ArchetypeDef = {
     {
       id: 'gear-cable-theory',
       line: "Can I tell you my theory about cables. It'll take a second. It won't take a second.",
-      ticks: 6,
+      ticks: 3,
       scene: 'audioTech',
       indulge: "So you see it's really about the connectors. Thank you for letting me finish.",
       cut: "No no, that's fine. It's only my life's work.",

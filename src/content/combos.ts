@@ -21,7 +21,7 @@ export interface ComboDef {
 const combo = (id: string, name: string, needs: string[], text: string, values: ComboDef['values']): ComboDef => ({ id, name, needs, text, values });
 
 export const COMBOS: Record<string, ComboDef> = Object.fromEntries([
-  combo('nosleep', 'Never Sleeps', ['thermos', 'coffee'], 'Another half hour a day. Sleep is for landlords.', { dayTicks: 2 }),
+  combo('nosleep', 'Never Sleeps', ['thermos', 'coffee'], 'Another half hour a day. Sleep is for landlords.', { dayTicks: 1 }),
   combo('workshop', 'Proper Workshop', ['toolbox', 'bench'], 'Parts cost half. You have a drawer for everything.', { partsMul: 0.5 }),
   combo('proseller', 'Pro Seller', ['labelMaker', 'photo'], 'Listings read two more notches better.', { qualityAdd: 2 }),
   combo('warehouse', 'Small Warehouse', ['hatchback', 'storage'], '6 more units of room. It is a business now.', { shelfAdd: 6 }),

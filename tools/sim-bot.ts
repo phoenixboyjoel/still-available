@@ -65,6 +65,8 @@ interface Policy {
   /** It only buys one if this share of the rent is still in hand afterwards, and only on these days of the week (0 is Monday). */
   upgradeKeep: number;
   upgradeDays: [number, number];
+  /** Weeks of rent it wants behind it before it spends on one. */
+  upgradeFrom: number;
   /** Tries replies in no order at all. The critic's floor: what not thinking gets you. */
   randomReplies: boolean;
   /** Takes any relic and buys any upgrade it can afford. The critic uses it to see every build. */
@@ -78,7 +80,7 @@ const CAREFUL: Policy = {
   sellOrder: { '*': ['fair', 'firm', 'split', 'flatter', 'lowball'] },
   answers: 'middle', listen: 4, knowsPeople: false, relics: [],
   // A first-timer only treats themself on a Monday when the whole week's rent is already in the drawer.
-  upgrades: [], upgradeKeep: 1, upgradeDays: [0, 0], randomReplies: false, randomBuild: false,
+  upgrades: [], upgradeKeep: 1, upgradeDays: [0, 0], upgradeFrom: 0, randomReplies: false, randomBuild: false,
 };
 
 /**
@@ -101,7 +103,7 @@ const SHARP: Policy = {
   // Buys the three that pay (a longer day, better listings, a bigger feed), early in the week while there are days
   // left to earn it back, and only with the week's rent still in hand afterwards. Tried on 2026-11-11: buying later
   // in the week, or with less left over, loses more runs than the upgrades win.
-  upgrades: ['coffee', 'photo', 'alerts'], upgradeKeep: 1, upgradeDays: [0, 2],
+  upgrades: ['coffee', 'photo', 'alerts'], upgradeKeep: 1, upgradeDays: [0, 2], upgradeFrom: 1,
 };
 
 const POLICIES: Record<string, Policy> = { 'careful first-timer': CAREFUL, 'knows the game': SHARP };
@@ -139,7 +141,7 @@ const replies = (t: Thread): number => t.log.filter((m) => m.from === 'you').len
 function humour(state: GameState, t: Thread): void {
   const opts = optionsFor(state, t).filter((o) => o.enabled);
   if (t.pending?.kind === 'tangent') {
-    const listen = opts[0].key === 'indulge' && opts[0].ticks <= POLICY.listen && state.tick < 40;
+    const listen = opts[0].key === 'indulge' && opts[0].ticks <= POLICY.listen && state.tick < TICKS_PER_DAY * 0.7;
     if (!(listen && act(state, t.id, 'indulge'))) act(state, t.id, 'cut');
     return;
   }
@@ -245,7 +247,7 @@ function turn(state: GameState, tally: Tally): boolean {
   if (state.dive) { playDive(state, tally); return true; }
 
   // Something for the run, if the rent can spare it.
-  if (state.zone === HOME && state.day % 7 >= POLICY.upgradeDays[0] && state.day % 7 <= POLICY.upgradeDays[1]) {
+  if (state.zone === HOME && state.weeksPaid >= POLICY.upgradeFrom && state.day % 7 >= POLICY.upgradeDays[0] && state.day % 7 <= POLICY.upgradeDays[1]) {
     const wants = POLICY.randomBuild ? shuffled(Object.keys(UPGRADES)) : (POLICY.upgrades.length ? POLICY.upgrades : Object.keys(UPGRADES).sort((a, b) => (nextUpgrade(state, a)?.price ?? 1e9) - (nextUpgrade(state, b)?.price ?? 1e9)));
     const id = wants.find((u) => upgradeBlock(state, u) === '' && state.cash - nextUpgrade(state, u)!.price >= state.rent * POLICY.upgradeKeep);
     if (id && buyUpgrade(state, id)) { tally.upgrades += 1; return true; }
@@ -265,11 +267,11 @@ function turn(state: GameState, tally: Tally): boolean {
     }
   }
 
-  const waiting = state.threads.filter((t) => t.outcome === 'open').sort((a, b) => (a.replyBy ?? 99) - (b.replyBy ?? 99))[0];
+  const waiting = state.threads.filter((t) => t.outcome === 'open' && optionsFor(state, t).some((o) => o.enabled)).sort((a, b) => (a.replyBy ?? 99) - (b.replyBy ?? 99))[0];
   if (waiting) { (waiting.person.role === 'seller' ? replyBuying : replySelling)(state, waiting); return true; }
 
   // Saturday morning, with nobody due for a while: the bins.
-  if (state.day % 7 === SATURDAY && state.divedOn !== state.day && (!next || next.tick - state.tick > DIVE.ticks + 8) && state.tick < 24) {
+  if (state.day % 7 === SATURDAY && state.divedOn !== state.day && (!next || next.tick - state.tick > DIVE.ticks + 4) && state.tick < TICKS_PER_DAY * 0.43) {
     if (state.zone !== DIVE.zone) return drive(state, DIVE.zone);
     if (diveBlock(state) === '') { tally.dives += 1; return startDive(state); }
   }
@@ -285,7 +287,7 @@ function turn(state: GameState, tally: Tally): boolean {
   }
 
   const buys = state.threads.filter((t) => t.person.role === 'seller' && (t.outcome === 'open' || t.outcome === 'agreed')).length;
-  if (buys < POLICY.openBuys && state.tick < 44) {
+  if (buys < POLICY.openBuys && state.tick < TICKS_PER_DAY * 0.79) {
     const pick = state.listings
       .filter((l) => l.threadId === null && roomFor(state, l.itemId) !== null)
       .map((l) => ({ l, value: mid(state, l.goods, false) }))

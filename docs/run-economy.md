@@ -291,3 +291,40 @@ raised by hand to hold the full run near one win in three. **Rent is now 300, 50
 - The knows-the-game bot is at 36.8%, a little over the 30 to 35% target. I left it: these 500
   seeds are the checking set, and tuning against them would make the check worthless.
 - The last three rents were set by hand on those same seeds, so they have had one look, not none.
+
+## The short run (2026-11-11)
+
+The critic (`npm run sim -- review`) timed the eight-week run: about 527 minutes for a win, which
+closed about 300 deals at 1.8 minutes of play each. The time is an estimate from assumed seconds per
+action; the deal count is counted. Joel chose to rebuild around fewer, bigger deals.
+
+What changed:
+
+- A run is 4 weeks. A day is 8:00 to 20:00 in 24 half-hour ticks (it was 56 quarter-hours). A message
+  still costs one tick, so a day holds under half the chat it did.
+- Drives, repairs, cleaning, the bins, staying at a meetup and rambles cost about half the ticks, so
+  they take the same time on the clock as before. People wait a little less long for a reply.
+- Rent is 160, 330, 720, 1700. The feed reaches dear stock faster: tier 2 from week two, tier 3 from
+  week three, half the feed by week four.
+- A fairly priced listing draws 2.5 messages a day, up from 1.5, and buyers for dear things are less
+  rare (0.85 and 0.7 of junk's interest, from 0.7 and 0.45). With five sales a week, stock that sat
+  unsold decided runs.
+- The reply someone loves moves them twice as far (0.4, from 0.2). Scammers are half as common.
+- Upgrade prices are two fifths of what they were. Deep Pockets starts with $300, not $400.
+
+What the bots do with it (500 runs each): the one that knows the game wins 33.6%, the careful
+first-timer 20.6%, one that picks replies at random 1%. A win is about 128 minutes and 70 deals.
+
+What did not work, measured before this:
+
+- Cutting the calendar alone. Income went flat and the two bots paid the same number of weeks.
+- Making a message cost two ticks. A week only fell from 53 minutes to 40 and nobody won.
+
+Still wrong by the critic's bars:
+
+- A win is 128 minutes against a bar of 75. Nearly half of it is reading.
+- 18% of rent nights are close. A third have double the rent in hand: whoever keeps a stake after
+  paying pulls away from whoever does not.
+- Knowing the game adds only 0.1 weeks paid over playing carefully, though it wins half again as often.
+- Upgrades do not pay for themselves in four weeks. The bot wins as often buying none.
+- The bot's old relic order was tuned for eight weeks and has not been redone.

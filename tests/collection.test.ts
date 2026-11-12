@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { collect, collectionCounts, emptyLog, restoreLog, serialiseLog } from '../src/collection.ts';
 import { ITEMS } from '../src/content/items.ts';
+import { UPGRADES } from '../src/content/upgrades.ts';
 import { act, closeNow, newGame, spawn } from '../src/sim/game.ts';
 import { grantRelic } from '../src/sim/relics.ts';
 import { plainGoods } from '../src/sim/stock.ts';
@@ -67,7 +68,7 @@ describe('the collection log', () => {
     expect(log.relics).toEqual(['thermos', 'loupe']);
     expect(log.upgrades).toEqual(['coffee']);
     expect(log.bestWeeks).toBe(3);
-    expect(log.bestCash).toBe(700); // 900, less the coffee machine
+    expect(log.bestCash).toBe(900 - UPGRADES.coffee.levels[0].price); // less the coffee machine
   });
 
   it('survives being saved, and shrugs off a mangled save', () => {

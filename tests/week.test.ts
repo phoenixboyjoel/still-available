@@ -61,8 +61,8 @@ describe('relics', () => {
   it('Thermos: the day starts an hour early', () => {
     const state = withRelic('R4', 'thermos');
     nextDay(state);
-    expect(state.tick).toBe(-4);
-    wait(state, 4);
+    expect(state.tick).toBe(-2);
+    wait(state, 2);
     expect(state.tick).toBe(0);
   });
 

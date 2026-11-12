@@ -340,7 +340,7 @@ suite('time pressure', () => {
     expect(t.log[t.log.length - 1].from).toBe('them');
     // Answering resets their clock. FAIR, because some of the cast cannot stand a STALL.
     act(state, t.id, 'fair');
-    t.person.patience = Math.min(t.person.patience, 3);
+    t.person.patience = Math.min(t.person.patience, 1);
     if (t.outcome === 'open') expect(t.replyBy).toBeGreaterThan(state.tick);
     wait(state, TICKS_PER_DAY);
     expect(t.outcome).toBe('ghosted');

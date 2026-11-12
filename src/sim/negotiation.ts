@@ -4,6 +4,7 @@ import { ITEMS } from '../content/items.ts';
 import { PLAYER_LINES, TACTIC_LABELS, TANGENT_REPLIES } from '../content/lines/player.ts';
 import type { PRNG } from './prng.ts';
 import { BUYER_TACTICS, SELLER_TACTICS } from './types.ts';
+import { TICK_MINUTES } from './types.ts';
 import type { HaggleContext, LineBucket, Person, Question, ReactTactic, SceneId, Tactic, TacticOption, Tangent, Thread, Tone, TypingStyle } from './types.ts';
 
 export const REAL_ONE_HIGH = 70;
@@ -112,7 +113,7 @@ export function tacticOptions(thread: Thread, ctx: HaggleContext): TacticOption[
   const tan = pendingTangent(thread);
   if (tan) {
     return [
-      { ...base, key: 'indulge', label: `LISTEN (${tan.ticks * 15} MIN)`, line: TANGENT_REPLIES.indulge[p.face % 2], ticks: tan.ticks },
+      { ...base, key: 'indulge', label: `LISTEN (${tan.ticks * TICK_MINUTES} MIN)`, line: TANGENT_REPLIES.indulge[p.face % 2], ticks: tan.ticks },
       { ...base, key: 'cut', label: 'CUT IT SHORT', line: TANGENT_REPLIES.cut[p.face % 2] },
     ];
   }
@@ -241,7 +242,7 @@ export function step(thread: Thread, opt: TacticOption, rng: PRNG, ctx: HaggleCo
     if (opt.key === 'indulge') {
       p.mood = clamp(p.mood + 1, -3, 3);
       p.realOne = clamp(p.realOne + earned(12), 0, 100);
-      said.push({ from: 'system', text: `${tan.ticks * 15} minutes later...` });
+      said.push({ from: 'system', text: `${tan.ticks * TICK_MINUTES} minutes later...` });
       said.push({ from: 'them', text: styled(thread, tan.indulge, null) });
       if (tan.scene) out.xp = { scene: tan.scene, amount: 2 };
     } else {

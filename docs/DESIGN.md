@@ -26,14 +26,15 @@ My calls (not yet agreed — reject any of these):
   blue, or layout copied. The three reference games set the mood, not the pixels.
 - Time is turn-based: actions cost 15-minute ticks. Nothing runs on a real-time clock, so it plays
   as strategy, not as a twitch plate-spinner.
-- A run is 8 weeks. The first build ships week 1 only.
+- A run is 8 weeks. The first build ships week 1 only. (Since 2026-11-11 a run is 4 weeks of shorter days:
+  see docs/run-economy.md, "The short run".)
 - Krillion (per Joel: a web game that ranks answers common → super rare, rarer correct answers
   score more) is the model for knowledge questions — see "Answer rarity" below. I have not played
   it; this is built from Joel's description.
 
 ## The game in one page
 
-**Resources.** Cash. Time (a day is 8:00–22:00 = 56 ticks). Space (apartment shelves + car trunk,
+**Resources.** Cash. Time (a day was 8:00–22:00 = 56 ticks; now 8:00–20:00 = 24 half-hour ticks). Space (apartment shelves + car trunk,
 items are S/M/L). Rep (your seller star rating; drives how many and what kind of people message you).
 
 **Stats** (kept small on purpose): three, levelled by doing and boosted by relics — **Charm**

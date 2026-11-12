@@ -47,7 +47,7 @@ export const KITS: Record<string, KitDef> = Object.fromEntries([
   kit({ id: 'talker', name: 'Smooth Talker', cash: 200, stock: [], relics: ['handshake'], stats: { charm: 2 },
     text: 'Nothing to sell. Just a firm handshake, a nice smile and $200.',
     unlock: { kind: 'items', n: 20 }, unlockText: 'Own 20 different things.' }),
-  kit({ id: 'pockets', name: 'Deep Pockets', cash: 400, stock: [], rep: -4,
+  kit({ id: 'pockets', name: 'Deep Pockets', cash: 300, stock: [], rep: -4,
     text: 'A fat envelope, and a brand new account that nobody trusts yet.',
     unlock: { kind: 'weeks', n: 3 }, unlockText: "Pay three weeks' rent in one run." }),
 ].map((k) => [k.id, k]));

@@ -12,7 +12,7 @@ export const freebieSeeker: ArchetypeDef = {
   limitPct: [0.2, 0.4],
   startMood: [0, 1],
   startReal: [45, 55],
-  replyWindow: 8,
+  replyWindow: 6,
   noShow: 0.25,
   doorHaggle: 0.4,
   reactions: {
@@ -37,7 +37,7 @@ export const freebieSeeker: ArchetypeDef = {
     {
       id: 'free-story',
       line: "It's for my sister's kids' church fundraiser and also my car is in the shop and also it's my birthday!",
-      ticks: 2,
+      ticks: 1,
       indulge: 'Thank you for understanding!! Not everyone on here has a heart.',
       cut: 'Wow. Ok.',
     },

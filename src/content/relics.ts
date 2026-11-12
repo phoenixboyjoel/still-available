@@ -36,7 +36,7 @@ export interface RelicDef {
 
 export const RELIC_VALUES: Record<string, Partial<Record<RelicHook, number>>> = {
   sunglasses: { buyMul: 0.9 },
-  thermos: { dayTicks: 4 },
+  thermos: { dayTicks: 2 },
   labelMaker: { qualityAdd: 1 },
   gasCard: { driveSave: 1 },
   handshake: { concedeMul: 1.2 },

@@ -14,7 +14,7 @@ import type { Said } from './negotiation.ts';
 import { PRNG } from './prng.ts';
 import { relicMul, relicSum } from './relics.ts';
 import { claimedWorth, defectDef, feedTiers, fitsIn, issues, partsCost, plainGoods, rollGoods, roomFor, trunkTakesLarge, worth } from './stock.ts';
-import { SCENE_XP, TICKS_PER_DAY } from './types.ts';
+import { SCENE_XP, TICK_MINUTES, TICKS_PER_DAY } from './types.ts';
 import type { Contact, FlipAction, GameState, Habits, HaggleContext, ItemDef, ItemState, Listing, OwnedItem, SceneId, StatId, TacticOption, Thread } from './types.ts';
 import {
   advance, awaitReply, gainScene, gainStat, inquire, missMeetup, newLedger, newThread, news, own, pickRegular, rollPerson, say, settle, weighted,
@@ -115,7 +115,7 @@ export function dayOver(state: GameState): boolean {
 }
 
 export function clockText(tick: number): string {
-  const mins = 8 * 60 + Math.min(tick, TICKS_PER_DAY) * 15;
+  const mins = 8 * 60 + Math.min(tick, TICKS_PER_DAY) * TICK_MINUTES;
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   return `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}`;

@@ -13,7 +13,7 @@ export const firmDad: ArchetypeDef = {
   limitPct: [0.62, 0.78],
   startMood: [-1, 0],
   startReal: [35, 50],
-  replyWindow: 12,
+  replyWindow: 9,
   noShow: 0.03,
   doorHaggle: 0.1,
   stay: 0.3,
@@ -55,7 +55,7 @@ export const firmDad: ArchetypeDef = {
     {
       id: 'dad-garage',
       line: 'You know I built that whole garage myself. 1994. Inspector said he never saw framing that square.',
-      ticks: 3,
+      ticks: 2,
       scene: 'tools',
       indulge: 'Exactly. Nobody builds like that now. Anyway.',
       cut: 'Fine. I wont bore you.',

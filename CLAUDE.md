@@ -2,8 +2,8 @@
 
 Engine: Vite + TypeScript + three.js (no other runtime libraries) - Repo: `C:\PFS\projects\still-available` - Vault note: TODO(joel): no project code or vault note assigned yet
 
-Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. The eight-week run: `docs/run-economy.md` (steps 1 to 4 of 5
-done: full-run bot, three tiers of stock, buyable upgrades, tuned rent; step 5 is Joel playing it). First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
+Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. The run: `docs/run-economy.md`. It was eight weeks; since 2026-11-11 it is four weeks
+of 8:00 to 20:00 days in half-hour ticks ("The short run" there), about 70 deals and two hours a win by the critic's estimate. First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
 flicker, the cash tick-up and portrait reactions). Nothing here has been hand-played or tuned by ear yet.
 
 ## Run
@@ -13,11 +13,11 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   FULL TUBE (`high`: dither everywhere, bloom, grain, scanlines). They are the `LOOKS` table in `pixel-renderer.ts`.
   F4 turns sound off and on (remembered).
 - `npm run test` — sim tests. `npm run validate` — content gate. `npm run typecheck`. `npm run build`.
-- `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (72.2% on 2026-11-11, with the cast of regulars in).
+- `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (90.5% on 2026-11-11, on the four-week run).
   Rerun it after changing any number in `src/content`; `npm run sim -- 200` is quicker.
 - `npm run sim -- full` — 300 whole runs each for two bots, a careful first-timer and one that knows the game,
   with a table week by week. A line starting `STALLED` means a bot found nothing that moved the clock: a bug.
-  On 2026-11-11, 500 runs: the knows-the-game bot wins 36.4% and the first-timer 0.6%.
+  On 2026-11-11, 500 runs: the knows-the-game bot wins 33.6% and the first-timer 20.6%.
 - `npm run sim -- rent 0.87` — suggests a rent curve: each week set so that share of the knows-the-game runs
   still alive can pay. It prints the line for `src/content/run.ts` and writes nothing.
 - With no `?seed=` the game opens on the title: pick one of three save files, then that file's menu (CONTINUE,
@@ -29,7 +29,8 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
 - `npm run sim -- review` — the critic (`tools/critic.ts`): four bots (first-timer, knows the game, replies at random,
   builds at random) play 200 whole runs each; it estimates minutes per run and marks each measure GOOD, OK or SHITE.
   The seconds-per-action table (`HUMAN`) and the bars (`BAR`) are judgments, at the top of that file. On 2026-11-11:
-  NOT THERE YET: run length (about 530 minutes a win) and too few close rent nights (15%) are marked SHITE.
+  three marks are SHITE: run length (about 128 minutes a win, down from 527), skill (knowing the game adds 0.1
+  weeks paid, though it wins 29% against 20%), and close rent nights (18%).
 - `npm run sim -- kits` — the knows-the-game bot plays every starting kit and prints how each fares.
 
 ## After every change
@@ -54,6 +55,8 @@ reloads it and wipes the run.
 - Every random roll goes through `state.rng` (seeded). No `Math.random` in the sim.
 - Numbers live in `src/content`, never in UI code. One file per character in `src/content/people/`
   holds that archetype's numbers and its lines; shared tables are in `archetypes.ts`.
+- A tick is `TICK_MINUTES` (30) and a day is `TICKS_PER_DAY` (24) of them, both in `src/sim/types.ts`. Never write
+  15, 30 or 56 into a screen or a line of copy: multiply by `TICK_MINUTES`.
 - The clock only moves through `advance()` in `src/sim/world.ts`; that is also where buyers find your
   listings, people you left waiting lose patience, and meetups get missed. `world.ts` is shared
   plumbing; commands are in `game.ts` (chat, stock) and `meetup.ts` (slots, driving, the door scene).

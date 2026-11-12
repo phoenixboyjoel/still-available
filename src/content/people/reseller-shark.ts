@@ -11,7 +11,7 @@ export const resellerShark: ArchetypeDef = {
   limitPct: [0.82, 0.92],
   startMood: [0, 0],
   startReal: [30, 45],
-  replyWindow: 6,
+  replyWindow: 5,
   noShow: 0.1,
   doorHaggle: 0.3,
   reactions: {

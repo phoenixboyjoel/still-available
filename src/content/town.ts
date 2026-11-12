@@ -1,3 +1,4 @@
+import { TICKS_PER_DAY } from '../sim/types.ts';
 import type { Zone } from '../sim/types.ts';
 
 // The town, and every number about getting around it and meeting people in it.
@@ -23,19 +24,19 @@ export const ROADS: [string, string][] = [
 ];
 
 export const TRAVEL = {
-  /** Map pixels covered in one 15-minute tick. */
-  pixelsPerTick: 30,
-  maxTicks: 5,
+  /** Map pixels covered in one half-hour tick. */
+  pixelsPerTick: 60,
+  maxTicks: 3,
   /** From this Hustle level, every drive is one tick shorter (never under one). */
   hustleLevel: 2,
 };
 
 export const MEET = {
   /** Ticks late you can be before they leave. Buyers who came to you wait longer. */
-  grace: 2,
-  pickupGrace: 4,
+  grace: 1,
+  pickupGrace: 2,
   /** Ticks you stand around before accepting nobody is coming. */
-  noShowWait: 2,
+  noShowWait: 1,
   /** People coming to you flake more than people you drive to. */
   pickupNoShowMul: 1.5,
   /** At the door, a buyer offers this share of the agreed price; a seller asks this share. */
@@ -52,7 +53,7 @@ export const MEET = {
   /** Seeing a fake in person is this many insight points easier than from photos. */
   inPersonInsight: 1,
   /** Staying: how long, how often it turns something up, and at what share of its worth. */
-  stayTicks: 12,
+  stayTicks: 6,
   juicerChance: 0.65,
   juicerPct: [0.3, 0.45] as [number, number],
   stayRespect: 15,
@@ -61,6 +62,6 @@ export const MEET = {
 };
 
 /** Times offered for a meetup, as ticks from 8:00, besides "as soon as possible". */
-export const SLOT_TICKS = [16, 24, 32, 40, 48];
+export const SLOT_TICKS = [2, 3, 4, 5, 6].map((n) => Math.round((TICKS_PER_DAY * n) / 7));
 /** Tomorrow's slot. */
-export const MORNING_TICK = 4;
+export const MORNING_TICK = 2;
