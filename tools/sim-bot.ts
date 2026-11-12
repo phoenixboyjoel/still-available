@@ -366,6 +366,7 @@ function playRun(seed: string, policy: Policy, weeks: number, kit?: string, watc
 }
 
 const median = (xs: number[]): number => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)] ?? 0; };
+const at = (xs: number[], p: number): number => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) * p)] ?? 0;
 const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
 const share = (n: number, of: number): string => `${of === 0 ? 0 : Math.round((n / of) * 100)}%`;
 
@@ -428,14 +429,14 @@ function reportFullRuns(runs: number): void {
     for (let i = 0; i < runs; i++) results.push(playRun(`BOT-${i}`, policy, RENT.length));
     const wins = results.filter((r) => r.won).length;
     console.log(`\n${name}: ${runs} full runs, won ${wins} (${((wins / runs) * 100).toFixed(1)}%), median weeks paid ${median(results.map((r) => r.weeks))}`);
-    console.log('  week   rent  reached   paid  of those   Sunday cash   left on Monday   sold');
+    console.log('  week   rent  reached   paid  of those   Sunday cash  (25th to 75th, as rent)   left on Monday   sold');
     for (let w = 0; w < RENT.length; w++) {
       const reached = results.filter((r) => r.sales.length > w);
       if (reached.length === 0) break;
       const paid = reached.filter((r) => r.weeks > w);
       const cell = (v: string | number, n: number): string => String(v).padStart(n);
       console.log(`  ${cell(w + 1, 4)} ${cell(`$${RENT[w]}`, 6)} ${cell(reached.length, 8)} ${cell(paid.length, 6)} ${cell(share(paid.length, reached.length), 9)} `
-        + `${cell(`$${median(reached.map((r) => r.cash[w * 7 + 6]))}`, 13)} ${cell(paid.length ? `$${median(paid.map((r) => r.stake[w] ?? 0))}` : '-', 16)} ${cell(median(reached.map((r) => r.sales[w])), 6)}`);
+        + `${cell(`$${median(reached.map((r) => r.cash[w * 7 + 6]))}`, 13)} ${cell(`${at(reached.map((r) => r.cash[w * 7 + 6] / RENT[w]), 0.25).toFixed(2)} to ${at(reached.map((r) => r.cash[w * 7 + 6] / RENT[w]), 0.75).toFixed(2)}`, 24)} ${cell(paid.length ? `$${median(paid.map((r) => r.stake[w] ?? 0))}` : '-', 16)} ${cell(median(reached.map((r) => r.sales[w])), 6)}`);
     }
     console.log(`  per run: bought ${mean(results.map((r) => r.bought)).toFixed(1)}, sold ${mean(results.map((r) => r.sold)).toFixed(1)}, Rep at the end ${mean(results.map((r) => r.rep)).toFixed(1)}, upgrades bought ${mean(results.map((r) => r.upgrades)).toFixed(1)}`);
     const stalls = results.reduce((n, r) => n + r.stalls, 0);
@@ -459,6 +460,9 @@ const args = ((globalThis as { process?: { argv: string[] } }).process?.argv ?? 
 const full = args.includes('full');
 const count = Number(args.find((a) => /^\d+$/.test(a)));
 const target = Number(args.find((a) => /^0\.\d+$/.test(a)));
+// `try=200,380,720,1600` plays this run of the tool against another rent curve. Nothing is written.
+const tryRent = args.find((a) => a.startsWith('try='))?.slice(4).split(',').map(Number);
+if (tryRent && tryRent.length === RENT.length && tryRent.every((v) => v > 0)) { for (let i = 0; i < RENT.length; i++) RENT[i] = tryRent[i]; console.log(`trying rent ${RENT.join(', ')}`); }
 if (args.includes('review')) review((seed, who, watch) => playRun(seed, PLAYERS[who], RENT.length, undefined, watch), count || 200);
 else if (args.includes('kits')) reportKits(count || 200);
 else if (args.includes('rent')) suggestRent(count || 300, target || 0.87);
