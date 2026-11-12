@@ -81,7 +81,7 @@ export class CollectionScreen {
       ui.hint = names.length ? `Bought at least once: ${names.join(', ')}.` : 'Upgrades you have ever bought. None yet.';
     }
 
-    const bx = 376;
+    const bx = 386;
     ui.label('RECORDS', bx, top, C.red1);
     const rows: [string, string][] = [
       ['RUNS', String(log.runs)], ['WON', String(log.wins)], ['EVICTED', String(log.evictions)],
