@@ -559,12 +559,13 @@ export class DeskScreen {
       const seen = sight(state, l.goods, false).cond && l.goods.cond !== l.goods.listed;
       ui.label(seen ? `${CONDITION_LABEL[l.goods.cond]}!` : CONDITION_LABEL[l.goods.listed], x + 126, y + 4, seen ? C.red1 : C.teal1);
       ui.labelRight(`$${l.person.ask}`, x + w - 5, y + 4, C.red1);
-      wrap(l.blurb, 31).slice(0, 2).forEach((line, j) => ui.label(line, x + 46, y + 14 + j * 9, C.teal0));
-      ui.label(l.isPrivate ? `${l.person.name} - JUST FOR YOU` : l.person.name, x + 46, y + 34, l.isPrivate ? C.navy : C.grey0);
+      // Two lines of blurb, close together, so the second one clears the button under it.
+      wrap(l.blurb, 31).slice(0, 2).forEach((line, j) => ui.label(line, x + 46, y + 13 + j * 8, C.teal0));
+      ui.label(l.isPrivate ? `${l.person.name} - JUST FOR YOU` : l.person.name, x + 46, y + 35, l.isPrivate ? C.navy : C.grey0);
       const th = state.threads.find((t) => t.id === l.threadId);
       const text = th ? (th.outcome === 'open' ? 'OPEN CHAT' : OUTCOME_TAG[th.outcome]) : 'MESSAGE';
       const hint = th ? 'Go back to this conversation.' : "Ask if it's still available. Costs 15 minutes.";
-      if (ui.button(x + w - 62, y + 30, 58, 13, text, true, hint)) {
+      if (ui.button(x + w - 62, y + 31, 58, 12, text, true, hint)) {
         const fresh = !th;
         const thread = openThread(state, l.id);
         if (thread) this.openChat(thread, fresh);
