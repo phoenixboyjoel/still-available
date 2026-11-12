@@ -1,0 +1,317 @@
+/**
+ * The critic. `npm run sim -- review` has four bots play whole runs while this watches, then it says
+ * how long a run takes to play and marks the game GOOD, OK or SHITE on each thing a bot can measure.
+ *
+ * What it cannot do: tell whether a joke lands, whether a screen reads well, or whether any of it is
+ * fun. It measures the shape of a run (length, dead time, tension, whether skill and luck both show,
+ * how different two runs are, what content never turns up). A SHITE here is a real problem. A GOOD
+ * here only means the bones are sound.
+ *
+ * Every number in HUMAN and BAR is a judgment, not a measurement. Change them and the verdicts move.
+ */
+import { COMBOS } from '../src/content/combos.ts';
+import { ITEMS } from '../src/content/items.ts';
+import { REGULARS } from '../src/content/regulars.ts';
+import { RELICS } from '../src/content/relics.ts';
+import { RENT } from '../src/content/run.ts';
+import { UPGRADES } from '../src/content/upgrades.ts';
+import { activeCombos } from '../src/sim/relics.ts';
+import { TICKS_PER_DAY } from '../src/sim/types.ts';
+import type { GameState, Outcome } from '../src/sim/types.ts';
+
+/**
+ * How long a person takes over each thing, in seconds. Guesses, not timings: nobody has been
+ * clocked playing this. TODO(joel): play one week with a stopwatch and correct these.
+ */
+export const HUMAN = {
+  /** Characters read per second (about 180 words a minute). */
+  read: 15,
+  /** Characters a second while mashing: each key press types three (desk.ts), at about five presses a second. */
+  mash: 15,
+  /** Looking over the reply menu and picking one. */
+  choose: 4,
+  /** A click at the desk: open a listing, set a price, clean something, book a slot, buy an upgrade. */
+  desk: 3,
+  /** Picking somewhere on the map and watching the drive. */
+  drive: 4,
+  /** One choice at a meetup, on top of reading what was said. */
+  meet: 4,
+  /** One pull, shoo or placed piece on Saturday. */
+  dive: 3,
+  /** One tick of waiting with nothing to do. */
+  wait: 0.4,
+  /** Looking over the feed in the morning, and the summary at night. */
+  morning: 12,
+  night: 6,
+};
+
+/** The bars. `good` and `ok` are [low, high] ranges or single thresholds, as each check says. */
+export const BAR = {
+  /** Minutes a winning run should take. */
+  runMinutes: { good: [30, 75], ok: [20, 120] },
+  /** Share of the clock spent with nothing to do, at most. */
+  deadAir: { good: 0.2, ok: 0.35 },
+  /** How many times longer the last week is to play than the first, at most. */
+  bloat: { good: 1.75, ok: 2.5 },
+  /** Share of runs the bot that knows the game should win. Joel chose about 1 in 3 (2026-11-11). */
+  winRate: { good: [0.25, 0.45], ok: [0.15, 0.6] },
+  /** Weeks of rent a first-timer should pay in a middling run, at least. */
+  firstRunWeeks: { good: 3, ok: 2 },
+  /** Extra weeks paid by knowing the game, and by thinking at all, at least. */
+  skillWeeks: { good: 1.5, ok: 0.75 },
+  thinkWeeks: 0.3,
+  /** Share of rent nights that land within a quarter of the rent either way, at least. */
+  close: { within: 0.25, good: 0.4, ok: 0.25 },
+  /** Share of all evictions that happen in the one worst week, at most. */
+  wall: { good: 0.3, ok: 0.45 },
+  /** Different builds per run that got three weeks in, at least. */
+  builds: { good: 0.7, ok: 0.4 },
+  /** Share of those runs that switch a combo on, at least. */
+  combos: { good: 0.4, ok: 0.15 },
+  /** Weeks between the best and worst first relic, at most. */
+  relicSpread: { good: 1, ok: 2 },
+  /** How alike the people in two first weeks are (0 nobody in common, 1 the same crowd). */
+  crowd: { good: [0.2, 0.6], ok: [0.1, 0.75] },
+  /** Things in the game that never turned up in any run, at most. */
+  unused: { good: 0, ok: 3 },
+  /** Share of first weeks where at least one chat goes wrong, at least. */
+  wrong: { good: 0.6, ok: 0.3 },
+};
+
+/** What the bot calls while it plays. */
+export interface Watch {
+  /** After everything the bot does; `acted` is false when it could only wait. */
+  step(state: GameState, acted: boolean): void;
+  /** Each night, before bed. */
+  night(state: GameState): void;
+}
+
+/** What the bot hands back for a run: the part of its result the critic reads. */
+export interface Played { cash: number[]; weeks: number; won: boolean; stalls: number }
+
+interface Seen { len: number; price: number; pending: boolean }
+
+/** Watches one run and writes down what a person would have sat through. */
+export class Recorder implements Watch {
+  seconds: number[] = RENT.map(() => 0);
+  ticks: number[] = RENT.map(() => 0);
+  waited: number[] = RENT.map(() => 0);
+  actions = 0;
+  items = new Set<string>();
+  people = new Set<string>();
+  combos = new Set<string>();
+  relics: string[] = [];
+  upgrades: string[] = [];
+  outcomes = new Map<number, Outcome>();
+  /** Chats that had gone wrong by the first Sunday. */
+  wrongWeekOne = 0;
+  /** By reply: times used, and the ground it won, as a share of the asking price. */
+  tactics: Record<string, { uses: number; gain: number; lost: number }> = {};
+  /** The first week's crowd, and where the seconds went. */
+  early = new Set<string>();
+  spent = { reading: 0, choosing: 0, typing: 0, clicking: 0, waiting: 0 };
+  private seen = new Map<number, Seen>();
+  private clock = 0;
+  private zone = '';
+  private busy = false;
+
+  step(state: GameState, acted: boolean): void {
+    const week = Math.min(RENT.length - 1, Math.floor(state.day / 7));
+    const now = state.day * TICKS_PER_DAY + state.tick;
+    const moved = Math.max(0, now - this.clock);
+    this.clock = now;
+    this.ticks[week] += moved;
+    let spoke = false;
+    const before = Object.values(this.spent).reduce((a, c) => a + c, 0);
+    for (const t of state.threads) {
+      const was = this.seen.get(t.id) ?? { len: 0, price: t.person.ask, pending: false };
+      if (t.log.length === was.len) { was.pending = t.pending !== null; this.seen.set(t.id, was); continue; }
+      let mine = false;
+      for (const m of t.log.slice(was.len)) {
+        if (m.from === 'you') { this.spent.choosing += HUMAN.choose; this.spent.typing += m.text.length / HUMAN.mash; mine = true; } else this.spent.reading += m.text.length / HUMAN.read;
+      }
+      // A reply that was a haggling move, not an answer to a question: what did it win?
+      if (mine && !was.pending && t.lastTactic && !state.meeting) {
+        const row = (this.tactics[t.lastTactic] ??= { uses: 0, gain: 0, lost: 0 });
+        const won = t.person.role === 'seller' ? was.price - t.person.price : t.person.price - was.price;
+        row.uses += 1;
+        row.gain += won / Math.max(1, t.person.ask);
+        if (t.outcome === 'ghosted' || t.outcome === 'blocked') row.lost += 1;
+      }
+      spoke ||= mine;
+      this.seen.set(t.id, { len: t.log.length, price: t.person.price, pending: t.pending !== null });
+    }
+    const busy = state.meeting !== null || state.dive !== null;
+    if (!acted) { this.waited[week] += moved; this.spent.waiting += moved * HUMAN.wait; } else {
+      this.actions += 1;
+      if (state.dive) this.spent.clicking += HUMAN.dive;
+      else if (state.meeting || this.busy) this.spent.choosing += HUMAN.meet;
+      else if (state.zone !== this.zone) this.spent.clicking += HUMAN.drive;
+      else if (!spoke) this.spent.clicking += HUMAN.desk;
+    }
+    this.busy = busy;
+    this.zone = state.zone;
+    this.seconds[week] += Object.values(this.spent).reduce((a, c) => a + c, 0) - before;
+  }
+
+  night(state: GameState): void {
+    const week = Math.min(RENT.length - 1, Math.floor(state.day / 7));
+    this.seconds[week] += HUMAN.morning + HUMAN.night;
+    this.spent.reading += HUMAN.morning + HUMAN.night;
+    for (const o of state.inventory) this.items.add(o.itemId);
+    for (const t of state.threads) {
+      if (t.person.regular) { this.people.add(t.person.regular); if (state.day < 7) this.early.add(t.person.regular); }
+      if (t.outcome === 'deal') this.items.add(t.itemId);
+      this.outcomes.set(t.id, t.outcome);
+    }
+    for (const c of activeCombos(state)) this.combos.add(c.id);
+    this.relics = [...state.relics];
+    this.upgrades = Object.entries(state.upgrades).filter(([, n]) => n > 0).map(([id, n]) => `${id}${n}`);
+    if (state.day === 6) this.wrongWeekOne = [...this.outcomes.values()].filter((o) => o === 'ghosted' || o === 'blocked' || o === 'scammed').length + state.ledger.noShows + state.totals.noShows;
+  }
+
+  minutes(): number { return this.seconds.reduce((a, b) => a + b, 0) / 60; }
+}
+
+type Mark = 'GOOD' | 'OK' | 'SHITE';
+interface Line { mark: Mark; name: string; found: string; bar: string }
+
+const median = (xs: number[]): number => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)] ?? 0; };
+const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+const pct = (v: number): string => `${Math.round(v * 100)}%`;
+const inside = (v: number, r: number[]): boolean => v >= r[0] && v <= r[1];
+const band = (v: number, bar: { good: number[]; ok: number[] }): Mark => (inside(v, bar.good) ? 'GOOD' : inside(v, bar.ok) ? 'OK' : 'SHITE');
+const atMost = (v: number, bar: { good: number; ok: number }): Mark => (v <= bar.good ? 'GOOD' : v <= bar.ok ? 'OK' : 'SHITE');
+const atLeast = (v: number, bar: { good: number; ok: number }): Mark => (v >= bar.good ? 'GOOD' : v >= bar.ok ? 'OK' : 'SHITE');
+const overlap = (a: Set<string>, b: Set<string>): number => { let both = 0; for (const x of a) if (b.has(x)) both += 1; return both / Math.max(1, a.size + b.size - both); };
+
+interface Run { r: Played; log: Recorder }
+export type Player = 'first' | 'knows' | 'clueless' | 'explorer';
+
+/** Play `runs` whole runs as each kind of player and print the review. */
+export function review(play: (seed: string, who: Player, watch: Watch) => Played, runs: number): void {
+  const games = {} as Record<Player, Run[]>;
+  for (const who of ['first', 'knows', 'clueless', 'explorer'] as Player[]) {
+    games[who] = [];
+    for (let i = 0; i < runs; i++) { const log = new Recorder(); games[who].push({ r: play(`REVIEW-${i}`, who, log), log }); }
+  }
+  const { first, knows, clueless, explorer } = games;
+  const lines: Line[] = [];
+  const say = (mark: Mark, name: string, found: string, bar: string): void => { lines.push({ mark, name, found, bar }); };
+  const weeksOf = (g: Run[]): number => mean(g.map((x) => x.r.weeks));
+
+  // --- Playtime.
+  const wins = knows.filter((x) => x.r.won);
+  const winMin = median(wins.map((x) => x.log.minutes()));
+  const b = BAR.runMinutes;
+  say(wins.length ? band(winMin, b) : 'SHITE', 'RUN LENGTH', wins.length ? `a winning run takes about ${Math.round(winMin)} minutes` : 'nobody won a run', `${b.good[0]} to ${b.good[1]} min`);
+
+  const all = [...knows, ...first];
+  const dead = all.reduce((n, x) => n + x.log.waited.reduce((a, c) => a + c, 0), 0) / Math.max(1, all.reduce((n, x) => n + x.log.ticks.reduce((a, c) => a + c, 0), 0));
+  say(atMost(dead, BAR.deadAir), 'DEAD AIR', `${pct(dead)} of the clock is spent waiting with nothing to do`, `${pct(BAR.deadAir.good)} at most`);
+
+  const perWeek = RENT.map((_, w) => median(knows.filter((x) => x.r.weeks >= w + 1 || (x.r.weeks === w && x.log.ticks[w] > 0)).map((x) => x.log.seconds[w] / 60)));
+  const reached = perWeek.filter((m) => m > 0);
+  const bloat = reached.length > 1 ? reached[reached.length - 1] / reached[0] : 1;
+  say(atMost(bloat, BAR.bloat), 'PACE', `the last week takes ${bloat.toFixed(1)}x as long to play as the first`, `${BAR.bloat.good}x at most`);
+
+  // --- Difficulty and skill.
+  const winRate = wins.length / runs;
+  say(band(winRate, BAR.winRate), 'WIN RATE', `someone who knows the game wins ${pct(winRate)} of runs`, `${pct(BAR.winRate.good[0])} to ${pct(BAR.winRate.good[1])}`);
+
+  const firstWeeks = median(first.map((x) => x.r.weeks));
+  const firstOne = first.filter((x) => x.r.weeks >= 1).length / runs;
+  say(atLeast(firstWeeks, BAR.firstRunWeeks), 'FIRST RUNS', `a careful first-timer pays ${firstWeeks} weeks of rent in a middling run (${pct(firstOne)} pay week one, ${pct(first.filter((x) => x.r.won).length / runs)} win)`, `${BAR.firstRunWeeks.good} weeks or more`);
+
+  const skill = weeksOf(knows) - weeksOf(first), think = weeksOf(first) - weeksOf(clueless);
+  say(think < BAR.thinkWeeks ? 'SHITE' : atLeast(skill, BAR.skillWeeks), 'SKILL SHOWS',
+    `weeks paid: replies picked at random ${weeksOf(clueless).toFixed(1)}, careful ${weeksOf(first).toFixed(1)}, knows the game ${weeksOf(knows).toFixed(1)}`,
+    `+${BAR.thinkWeeks} for thinking, +${BAR.skillWeeks.good} for knowing`);
+
+  // --- Tension.
+  let nights = 0, close = 0, romps = 0;
+  const deaths = RENT.map(() => 0);
+  for (const x of knows) {
+    for (let w = 0; w <= Math.min(x.r.weeks, RENT.length - 1); w++) {
+      const cash = x.r.cash[w * 7 + 6];
+      if (cash === undefined) continue;
+      nights += 1;
+      const gap = (cash - RENT[w]) / RENT[w];
+      if (Math.abs(gap) <= BAR.close.within) close += 1;
+      if (gap > 1) romps += 1;
+    }
+    if (!x.r.won && x.r.weeks < RENT.length) deaths[x.r.weeks] += 1;
+  }
+  say(atLeast(close / Math.max(1, nights), BAR.close), 'CLOSE CALLS', `${pct(close / Math.max(1, nights))} of rent nights land within ${pct(BAR.close.within)} of the rent (${pct(romps / Math.max(1, nights))} have double the rent or more)`, `${pct(BAR.close.good)} or more`);
+  const died = deaths.reduce((a, c) => a + c, 0);
+  const worst = deaths.indexOf(Math.max(...deaths));
+  say(atMost(deaths[worst] / Math.max(1, died), BAR.wall), 'NO WALL', `${pct(deaths[worst] / Math.max(1, died))} of evictions happen in week ${worst + 1}`, `${pct(BAR.wall.good)} at most in any one week`);
+
+  // --- Variety.
+  const deep = explorer.filter((x) => x.r.weeks >= 3);
+  const builds = new Set(deep.map((x) => [...x.log.relics, ...x.log.upgrades].sort().join(' ')));
+  say(deep.length < 10 ? 'SHITE' : atLeast(builds.size / deep.length, BAR.builds), 'BUILDS', deep.length < 10 ? `only ${deep.length} runs got three weeks in` : `${builds.size} different builds in ${deep.length} runs that got three weeks in`, `${pct(BAR.builds.good)} of runs unlike any other`);
+  const lit = deep.filter((x) => x.log.combos.size > 0).length / Math.max(1, deep.length);
+  say(atLeast(lit, BAR.combos), 'COMBOS', `${pct(lit)} of those runs switch a combo on`, `${pct(BAR.combos.good)} or more`);
+
+  const byFirst: Record<string, number[]> = {};
+  for (const x of explorer) if (x.log.relics[0]) (byFirst[x.log.relics[0]] ??= []).push(x.r.weeks);
+  const ranked = Object.entries(byFirst).filter(([, w]) => w.length >= 15).map(([id, w]) => ({ id, weeks: mean(w), n: w.length })).sort((x, y) => y.weeks - x.weeks);
+  const spread = ranked.length > 1 ? ranked[0].weeks - ranked[ranked.length - 1].weeks : 0;
+  say(ranked.length < 2 ? 'OK' : atMost(spread, BAR.relicSpread), 'RELICS', ranked.length < 2 ? 'too few runs took a relic to compare them' : `best first relic ${RELICS[ranked[0].id].name} (${ranked[0].weeks.toFixed(1)} weeks), worst ${RELICS[ranked[ranked.length - 1].id].name} (${ranked[ranked.length - 1].weeks.toFixed(1)})`, `${BAR.relicSpread.good} week apart at most (15 or more runs each; still noisy)`);
+
+  let alike = 0, pairs = 0;
+  for (let i = 0; i + 1 < knows.length; i += 2) { alike += overlap(knows[i].log.early, knows[i + 1].log.early); pairs += 1; }
+  const crowd = alike / Math.max(1, pairs);
+  say(band(crowd, BAR.crowd), 'THE CAST', `two first weeks share ${pct(crowd)} of their people; week one meets ${median(knows.map((x) => x.log.early.size))} of the ${Object.keys(REGULARS).length}, a whole run ${median(knows.map((x) => x.log.people.size))}`, `${pct(BAR.crowd.good[0])} to ${pct(BAR.crowd.good[1])} shared`);
+
+  const everyone = [...first, ...knows, ...clueless, ...explorer];
+  const never = (ids: string[], had: (x: Run) => Iterable<string>, from: Run[]): string[] => { const got = new Set<string>(); for (const x of from) for (const id of had(x)) got.add(id); return ids.filter((id) => !got.has(id)); };
+  const unused = [
+    ...never(Object.keys(ITEMS), (x) => x.log.items, everyone).map((id) => `item ${id}`),
+    ...never(Object.keys(REGULARS), (x) => x.log.people, everyone).map((id) => `person ${id}`),
+    ...never(Object.keys(RELICS), (x) => x.log.relics, explorer).map((id) => `relic ${id}`),
+    ...never(Object.keys(UPGRADES), (x) => x.log.upgrades.map((u) => u.replace(/\d+$/, '')), explorer).map((id) => `upgrade ${id}`),
+    ...never(Object.keys(COMBOS), (x) => x.log.combos, everyone).map((id) => `combo ${id}`),
+  ];
+  say(atMost(unused.length, BAR.unused), 'NOTHING WASTED', unused.length ? `never turned up in ${runs * 4} runs: ${unused.slice(0, 8).join(', ')}${unused.length > 8 ? ` and ${unused.length - 8} more` : ''}` : 'every item, person, relic, upgrade and combo turned up', 'nothing unused');
+
+  const wrong = first.filter((x) => x.log.wrongWeekOne > 0).length / runs;
+  say(atLeast(wrong, BAR.wrong), 'IT GOES WRONG', `${pct(wrong)} of first weeks have a chat that ends badly (ghosted, blocked, scammed or stood up)`, `${pct(BAR.wrong.good)} or more`);
+
+  const stalls = everyone.reduce((n, x) => n + x.r.stalls, 0);
+  if (stalls > 0) say('SHITE', 'BUG', `a bot found nothing that moved the clock ${stalls} times`, 'never');
+
+  // --- Print.
+  console.log(`\nREVIEW: ${runs} whole runs each by four bots (seeds REVIEW-0 to REVIEW-${runs - 1})\n`);
+  for (const l of lines) console.log(`  ${l.mark.padEnd(6)} ${l.name.padEnd(15)} ${l.found}\n${' '.repeat(25)}bar: ${l.bar}`);
+
+  console.log('\nPLAYTIME (estimated from assumed seconds per action, not measured)');
+  console.log(`  a win ${Math.round(winMin)} min; a middling run by someone who knows the game ${Math.round(median(knows.map((x) => x.log.minutes())))} min; a first-timer's ${Math.round(median(first.map((x) => x.log.minutes())))} min`);
+  console.log(`  minutes by week: ${perWeek.map((m, w) => (m > 0 ? `w${w + 1} ${m.toFixed(0)}` : '')).filter(Boolean).join('  ')}`);
+  const spent = { reading: 0, choosing: 0, typing: 0, clicking: 0, waiting: 0 };
+  for (const x of knows) for (const k of Object.keys(spent) as (keyof typeof spent)[]) spent[k] += x.log.spent[k];
+  const whole = Object.values(spent).reduce((a, c) => a + c, 0);
+  console.log(`  where it goes: ${Object.entries(spent).map(([k, v]) => `${k} ${pct(v / whole)}`).join(', ')}`);
+  console.log(`  a run is ${RENT.length * 7 * TICKS_PER_DAY} ticks of game clock, so a ${BAR.runMinutes.good[1]}-minute win would need ${((BAR.runMinutes.good[1] * 60) / (RENT.length * 7 * TICKS_PER_DAY)).toFixed(1)} seconds a tick; this estimate is ${((winMin * 60) / (RENT.length * 7 * TICKS_PER_DAY)).toFixed(1)}`);
+  console.log(`  things done per minute: ${(knows.reduce((n, x) => n + x.log.actions, 0) / Math.max(1, knows.reduce((n, x) => n + x.log.minutes(), 0))).toFixed(1)}`);
+
+  console.log('\nREPLIES (picked at random; ground won per use as a share of the asking price). No mark: FLATTER, STALL and the like set up the next reply.');
+  const rows: Record<string, { uses: number; gain: number; lost: number }> = {};
+  for (const x of clueless) for (const [k, v] of Object.entries(x.log.tactics)) { const row = (rows[k] ??= { uses: 0, gain: 0, lost: 0 }); row.uses += v.uses; row.gain += v.gain; row.lost += v.lost; }
+  for (const [k, v] of Object.entries(rows).filter(([, v]) => v.uses >= 30).sort((x, y) => y[1].gain / y[1].uses - x[1].gain / x[1].uses)) {
+    console.log(`  ${k.padEnd(10)} used ${String(v.uses).padStart(6)}   wins ${((v.gain / v.uses) * 100).toFixed(1).padStart(5)}%   ends the chat badly ${pct(v.lost / v.uses).padStart(4)}`);
+  }
+
+  const ends: Partial<Record<Outcome, number>> = {};
+  for (const x of knows) for (const o of x.log.outcomes.values()) ends[o] = (ends[o] ?? 0) + 1;
+  const total = Object.values(ends).reduce((a, c) => a + c, 0);
+  console.log(`\nHOW CHATS END (knows the game): ${Object.entries(ends).sort((x, y) => y[1] - x[1]).map(([o, n]) => `${o} ${pct(n / total)}`).join(', ')}`);
+  if (ranked.length > 1) console.log(`FIRST RELIC, weeks paid after taking it: ${ranked.map((x) => `${RELICS[x.id].name} ${x.weeks.toFixed(1)} (${x.n})`).join(', ')}`);
+
+  const count = (m: Mark): number => lines.filter((l) => l.mark === m).length;
+  const shite = lines.filter((l) => l.mark === 'SHITE').map((l) => l.name);
+  const headline = shite.length === 0 && count('GOOD') >= lines.length * 0.66 ? 'THIS IS GOOD' : shite.length >= 3 ? 'THIS IS SHITE' : 'NOT THERE YET';
+  console.log(`\nVERDICT: ${headline}  (${count('GOOD')} good, ${count('OK')} ok, ${count('SHITE')} shite)${shite.length ? `\n  fix first: ${shite.join(', ')}` : ''}`);
+  console.log('  A bot cannot tell whether it is fun, funny or readable. This is the shape of a run, nothing more.');
+}

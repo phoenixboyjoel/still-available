@@ -26,6 +26,10 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   unless you are mid-meetup, mid-dive or picking a relic, when the morning's save stands.
 - `?seed=NAME` skips all of that and goes straight to the desk; it never reads or writes a save or a log.
   `&kit=ID` picks the kit, `&coach=1` brings the tutorial's coach. `game.sleep()` skips the morning save too.
+- `npm run sim -- review` — the critic (`tools/critic.ts`): four bots (first-timer, knows the game, replies at random,
+  builds at random) play 200 whole runs each; it estimates minutes per run and marks each measure GOOD, OK or SHITE.
+  The seconds-per-action table (`HUMAN`) and the bars (`BAR`) are judgments, at the top of that file. On 2026-11-11:
+  NOT THERE YET: run length (about 530 minutes a win) and too few close rent nights (15%) are marked SHITE.
 - `npm run sim -- kits` — the knows-the-game bot plays every starting kit and prints how each fares.
 
 ## After every change

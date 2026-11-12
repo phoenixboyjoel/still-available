@@ -10,6 +10,8 @@
  * set so that share of the knows-the-game runs reaching it can pay. It uses its own seeds, so a
  * curve it suggests can be checked honestly with `full`. Nothing is written; copy the numbers into
  * `src/content/run.ts`.
+ * `npm run sim -- review` is the critic (tools/critic.ts): four bots play whole runs and it says how long a run
+ * takes and marks the game GOOD, OK or SHITE on what a bot can measure.
  */
 import { ARCHETYPES, RARITY_REAL } from '../src/content/archetypes.ts';
 import { ITEMS } from '../src/content/items.ts';
@@ -26,6 +28,8 @@ import { DAY_NAMES, TICKS_PER_DAY } from '../src/sim/types.ts';
 import type { GameState, ItemState, Thread } from '../src/sim/types.ts';
 import { buyUpgrade, nextUpgrade, upgradeBlock } from '../src/sim/upgrades.ts';
 import { endDay, takeRelic } from '../src/sim/week.ts';
+import { review } from './critic.ts';
+import type { Player, Watch } from './critic.ts';
 
 /** How a bot plays. These are its habits, not game numbers. */
 interface Policy {
@@ -61,6 +65,10 @@ interface Policy {
   /** It only buys one if this share of the rent is still in hand afterwards, and only on these days of the week (0 is Monday). */
   upgradeKeep: number;
   upgradeDays: [number, number];
+  /** Tries replies in no order at all. The critic's floor: what not thinking gets you. */
+  randomReplies: boolean;
+  /** Takes any relic and buys any upgrade it can afford. The critic uses it to see every build. */
+  randomBuild: boolean;
 }
 
 const CAREFUL: Policy = {
@@ -70,7 +78,7 @@ const CAREFUL: Policy = {
   sellOrder: { '*': ['fair', 'firm', 'split', 'flatter', 'lowball'] },
   answers: 'middle', listen: 4, knowsPeople: false, relics: [],
   // A first-timer only treats themself on a Monday when the whole week's rent is already in the drawer.
-  upgrades: [], upgradeKeep: 1, upgradeDays: [0, 0],
+  upgrades: [], upgradeKeep: 1, upgradeDays: [0, 0], randomReplies: false, randomBuild: false,
 };
 
 /**
@@ -97,11 +105,28 @@ const SHARP: Policy = {
 };
 
 const POLICIES: Record<string, Policy> = { 'careful first-timer': CAREFUL, 'knows the game': SHARP };
+/** The critic's four players. */
+const PLAYERS: Record<Player, Policy> = {
+  first: CAREFUL, knows: SHARP,
+  clueless: { ...CAREFUL, randomReplies: true },
+  explorer: { ...SHARP, randomBuild: true },
+};
+
+/** The bot's own dice, for the two players that choose at random. Never the game's: a run stays the run its seed says. */
+let DICE = 1;
+function roll(): number {
+  DICE = (DICE + 0x6d2b79f5) | 0;
+  let t = Math.imul(DICE ^ (DICE >>> 15), 1 | DICE);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const shuffled = <T>(xs: T[]): T[] => xs.map((x) => ({ x, k: roll() })).sort((a, b) => a.k - b.k).map((o) => o.x);
 /** The policy of the run being played. */
 let POLICY = CAREFUL;
 
 /** The order to try replies in for this person, given what the bot knows about them. */
 function replyOrder(t: Thread, order: string[]): string[] {
+  if (POLICY.randomReplies) return shuffled(order);
   if (!POLICY.knowsPeople) return order;
   const loved = t.person.soft.tactic, hated = t.person.hot.tactic;
   return [loved, ...order.filter((k) => k !== loved)].filter((k) => k !== hated);
@@ -118,7 +143,7 @@ function humour(state: GameState, t: Thread): void {
     if (!(listen && act(state, t.id, 'indulge'))) act(state, t.id, 'cut');
     return;
   }
-  let pick = opts[Math.floor(opts.length / 2)];
+  let pick = opts[Math.floor(POLICY.randomReplies ? roll() * opts.length : opts.length / 2)];
   if (POLICY.answers === 'best' && t.pending) {
     const id = t.pending.id;
     const q = ARCHETYPES[t.person.archetype].questions.find((x) => x.id === id);
@@ -221,7 +246,7 @@ function turn(state: GameState, tally: Tally): boolean {
 
   // Something for the run, if the rent can spare it.
   if (state.zone === HOME && state.day % 7 >= POLICY.upgradeDays[0] && state.day % 7 <= POLICY.upgradeDays[1]) {
-    const wants = (POLICY.upgrades.length ? POLICY.upgrades : Object.keys(UPGRADES).sort((a, b) => (nextUpgrade(state, a)?.price ?? 1e9) - (nextUpgrade(state, b)?.price ?? 1e9)));
+    const wants = POLICY.randomBuild ? shuffled(Object.keys(UPGRADES)) : (POLICY.upgrades.length ? POLICY.upgrades : Object.keys(UPGRADES).sort((a, b) => (nextUpgrade(state, a)?.price ?? 1e9) - (nextUpgrade(state, b)?.price ?? 1e9)));
     const id = wants.find((u) => upgradeBlock(state, u) === '' && state.cash - nextUpgrade(state, u)!.price >= state.rent * POLICY.upgradeKeep);
     if (id && buyUpgrade(state, id)) { tally.upgrades += 1; return true; }
   }
@@ -291,8 +316,9 @@ interface Result {
 }
 
 /** One run, for `weeks` weeks or until the landlord ends it. */
-function playRun(seed: string, policy: Policy, weeks: number, kit?: string): Result {
+function playRun(seed: string, policy: Policy, weeks: number, kit?: string, watch?: Watch): Result {
   POLICY = policy;
+  DICE = [...seed].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
   const state = newGame(seed, kit);
   const tally: Tally = { dives: 0, rescued: 0, upgrades: 0 };
   const out: Result = { cash: [], weeks: 0, stake: [], sales: [], bought: 0, sold: 0, blocked: [], dives: 0, rescued: 0, rep: 0, stock: 0, upgrades: 0, won: false, stalls: 0 };
@@ -301,11 +327,16 @@ function playRun(seed: string, policy: Policy, weeks: number, kit?: string): Res
     // Yesterday's unsold stock gets cheaper.
     for (const o of state.inventory) if (o.price !== null && day > 0) setPrice(state, o.uid, Math.max(5, Math.round((o.price * (1 - POLICY.markdown)) / 5) * 5));
     let guard = 0;
-    while (state.tick < TICKS_PER_DAY && guard++ < 600) if (!turn(state, tally)) wait(state, 1);
-    while (state.meeting && guard++ < 700) playMeeting(state);
-    while (state.dive && guard++ < 800) playDive(state, tally);
-    if (state.tick < TICKS_PER_DAY) { out.stalls += 1; wait(state, TICKS_PER_DAY - state.tick); }
+    while (state.tick < TICKS_PER_DAY && guard++ < 600) {
+      const acted = turn(state, tally);
+      if (!acted) wait(state, 1);
+      watch?.step(state, acted);
+    }
+    while (state.meeting && guard++ < 700) { playMeeting(state); watch?.step(state, true); }
+    while (state.dive && guard++ < 800) { playDive(state, tally); watch?.step(state, true); }
+    if (state.tick < TICKS_PER_DAY) { out.stalls += 1; wait(state, TICKS_PER_DAY - state.tick); watch?.step(state, false); }
     out.cash.push(state.cash);
+    watch?.night(state);
     const sunday = day % 7 === 6;
     if (sunday) {
       const sold = state.totals.sold + state.ledger.sold;
@@ -317,7 +348,7 @@ function playRun(seed: string, policy: Policy, weeks: number, kit?: string): Res
     if (!endDay(state)) { out.stalls += 1; break; }
     if (state.phase === 'relic') {
       const offer = state.offer ?? [];
-      takeRelic(state, POLICY.relics.find((id) => offer.includes(id)) ?? offer[0]);
+      takeRelic(state, POLICY.randomBuild ? offer[Math.floor(roll() * offer.length)] : POLICY.relics.find((id) => offer.includes(id)) ?? offer[0]);
     }
     if (sunday && state.phase !== 'evicted') out.stake.push(state.cash);
     if (state.phase !== 'play') break;
@@ -426,7 +457,8 @@ const args = ((globalThis as { process?: { argv: string[] } }).process?.argv ?? 
 const full = args.includes('full');
 const count = Number(args.find((a) => /^\d+$/.test(a)));
 const target = Number(args.find((a) => /^0\.\d+$/.test(a)));
-if (args.includes('kits')) reportKits(count || 200);
+if (args.includes('review')) review((seed, who, watch) => playRun(seed, PLAYERS[who], RENT.length, undefined, watch), count || 200);
+else if (args.includes('kits')) reportKits(count || 200);
 else if (args.includes('rent')) suggestRent(count || 300, target || 0.87);
 else if (full) reportFullRuns(count || 300);
 else reportWeekOne(count || 1000);
