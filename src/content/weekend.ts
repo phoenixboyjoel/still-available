@@ -72,8 +72,8 @@ export const ITEM_SHAPES: Record<Exclude<Size, 'L'>, Cells[]> = {
 export interface JunkDef { name: string; weight: number; shapes: Cells[]; pulled: string }
 
 export const JUNK: Record<string, JunkDef> = {
-  bag: { name: 'trash bag', weight: 1, shapes: [block(2, 2), block(2, 1)], pulled: 'You sling the bag over the side.' },
-  box: { name: 'wet cardboard', weight: 1, shapes: [block(3, 1), block(1, 3), block(2, 2)], pulled: 'The cardboard comes apart in your hands.' },
+  bag: { name: 'trash bag', weight: 1, shapes: [block(2, 2), block(2, 1)], pulled: "You sling the bag over the side. It was warm." },
+  box: { name: 'wet cardboard', weight: 1, shapes: [block(3, 1), block(1, 3), block(2, 2)], pulled: "The cardboard comes apart in your hands. So does something inside it." },
   pallet: { name: 'pallet', weight: 2, shapes: [block(3, 2), block(2, 3)], pulled: 'You heave the pallet out. It lands loud.' },
   mattress: { name: 'mattress', weight: 2, shapes: [block(4, 2)], pulled: "You drag the mattress off. Don't think about it." },
   tyre: { name: 'tyre', weight: 2, shapes: [block(2, 2)], pulled: 'The tyre rolls off and hits the fence.' },
@@ -93,18 +93,18 @@ export const SUNDAY_RULES = {
 export const WEEKEND_NOTES = {
   saturday: 'Saturday. The bins behind the mill are full. Open the MAP to go digging.',
   sunday: 'Sunday. Quiet out there. Work on your stock takes half the time today.',
-  arrive: "You climb in. It's worse than it looked.",
+  arrive: "You climb in. It's worse than it looked. It looked bad.",
   glass: 'You sweep the glass aside.',
-  cut: 'Glass. You cut your hand open.',
+  cut: "Glass. Your hand opens like a bad envelope.",
   broke: "The {item} didn't survive the trip out.",
   // {thing} comes with its article: a lamp, an old guitar, some vhs tapes.
   rescued: 'You pull out {thing}.',
   relic: 'Right at the bottom: something odd. You pocket it.',
-  raccoon: 'A raccoon climbs out and stares at you.',
-  bite: 'The raccoon bites you. You yell.',
+  raccoon: "A raccoon climbs out and looks at you like you owe it rent.",
+  bite: "The raccoon bites you. You yell. It does not apologise.",
   shoo: 'You clap and hiss. The raccoon leaves, offended.',
   caught: 'Torchlight. "HEY!" You run with what you can carry.',
-  spent: 'Your arms are done. Time to go.',
+  spent: "Your arms have quit. Time to go.",
   nothing: 'You drive off with nothing but the smell.',
   trinket: 'From the bottom of the bins: the {relic}.',
   trinketNone: 'The odd thing from the bins turns out to be a doorknob.',

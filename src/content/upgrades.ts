@@ -32,7 +32,7 @@ export const UPGRADES: Record<string, UpgradeDef> = Object.fromEntries([
     { price: 550, text: "Another hour. You don't blink much.", values: { dayTicks: 4 } },
   ]),
   def('photo', 'Photo Kit', [
-    { price: 150, text: 'Listings read two notches better.', values: { qualityAdd: 2 } },
+    { price: 150, text: "Two notches better listings. Junk looks expensive.", values: { qualityAdd: 2 } },
     { price: 450, text: 'A proper camera: two more notches.', values: { qualityAdd: 2 } },
   ]),
   def('alerts', 'Early Alerts', [
@@ -40,7 +40,7 @@ export const UPGRADES: Record<string, UpgradeDef> = Object.fromEntries([
     { price: 550, text: 'Another 4. You see it before the dealers do.', values: { feedAdd: 4 } },
   ]),
   def('storage', 'Storage Unit', [
-    { price: 150, text: 'Room for 6 more units of stock.', values: { shelfAdd: 6 } },
+    { price: 150, text: "6 more units of room. Smells like a storage unit.", values: { shelfAdd: 6 } },
     { price: 400, text: 'A bigger unit: 8 more on top.', values: { shelfAdd: 8 } },
   ]),
   def('guide', 'Price Guide', [
@@ -48,7 +48,7 @@ export const UPGRADES: Record<string, UpgradeDef> = Object.fromEntries([
     { price: 240, text: "The collector's edition: half as wide again.", values: { guessMul: 0.5 } },
   ]),
   def('bench', 'Workbench', [
-    { price: 120, text: 'Repairs take a third less time.', values: { repairMul: 0.67 } },
+    { price: 120, text: "Repairs a third quicker. You own a vice now.", values: { repairMul: 0.67 } },
     { price: 320, text: 'A parts drawer: parts cost half.', values: { partsMul: 0.5 } },
   ]),
 ].map((u) => [u.id, u]));

@@ -5,13 +5,13 @@
 export const LANDLORD_NAME = 'LANDLORD';
 
 export const LANDLORD_TEXTS: { short: string; ok: string }[] = [
-  { short: 'Rent is {rent}. Due Sunday night. Not Monday morning. Sunday night.', ok: 'Rent is {rent}, due Sunday night. Glad one of you plans ahead.' },
-  { short: 'Just a reminder. {rent} by Sunday. I know you saw the first one.', ok: 'Saw a lot of boxes going up the stairs. Rent is still {rent}.' },
-  { short: "Halfway through the week. You're {short} short by my maths.", ok: "Halfway. Whatever you're doing up there, keep doing it quietly." },
-  { short: 'Thursday. {short} to go. My nephew needs a place, just saying.', ok: "Thursday. You look good for it. Don't spend it." },
-  { short: "Friday. Still {short} short. I don't do extensions.", ok: 'Friday. {rent} on Sunday and we never have to talk.' },
+  { short: 'Rent is {rent}. Due Sunday night. Not Monday morning. Sunday night.', ok: "Rent is {rent}, due Sunday night. Look at you, with money." },
+  { short: 'Just a reminder. {rent} by Sunday. I know you saw the first one.', ok: "Saw a lot of boxes going up the stairs. I don't want to know. Still {rent}." },
+  { short: "Halfway through the week. You're {short} short. I did the maths twice.", ok: "Halfway. Whatever you're doing up there, keep doing it quietly." },
+  { short: "Thursday. {short} to go. My nephew needs a place and he has a job.", ok: "Thursday. You look good for it. Don't buy a boat." },
+  { short: "Friday. Still {short} short. I don't do extensions. I barely do hot water.", ok: 'Friday. {rent} on Sunday and we never have to talk.' },
   { short: 'Weekend. {short} short. I hear the bins behind the mill are full.', ok: "Enjoy your Saturday. I'll enjoy my Sunday." },
-  { short: "Tonight. {rent}. You're {short} short and I'm not a bank.", ok: "Tonight. {rent}. I'll be round at ten." },
+  { short: "Tonight. {rent}. You're {short} short and I'm not a bank. Banks have chairs.", ok: "Tonight. {rent}. I'll be round at ten. Have it flat, I hate folded money." },
 ];
 
 export const LANDLORD_NOTES = {

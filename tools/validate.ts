@@ -113,6 +113,8 @@ for (const [id, item] of Object.entries(ITEMS)) {
   if (!SCENE_IDS.includes(item.scene)) err(`item ${id}: unknown scene`);
   if (item.blurbs.length === 0) err(`item ${id}: no blurbs`);
   item.blurbs.forEach((l) => checkText(`item ${id}`, l));
+  // The feed row shows two lines of 31. Typing styles can add a little; this checks the plain text.
+  for (const l of item.blurbs) if (wrap(l, 31).length > 2 || wrap(l, 31).some((line) => line.length > 31)) err(`item ${id}: blurb does not fit the feed row ("${l}")`);
   if (item.name.length > 12) err(`item ${id}: name is over 12 characters and will not fit the item card`);
 }
 // Run economy step 2: three tiers of stock.
