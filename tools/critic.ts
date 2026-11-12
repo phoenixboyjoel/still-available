@@ -110,6 +110,8 @@ export class Recorder implements Watch {
   /** The first week's crowd, and where the seconds went. */
   early = new Set<string>();
   spent = { reading: 0, choosing: 0, typing: 0, clicking: 0, waiting: 0 };
+  /** Seconds and replies spent in each chat, by thread id. */
+  chat = new Map<number, { secs: number; replies: number }>();
   private seen = new Map<number, Seen>();
   private clock = 0;
   private zone = '';
@@ -127,18 +129,22 @@ export class Recorder implements Watch {
       const was = this.seen.get(t.id) ?? { len: 0, price: t.person.ask, pending: false };
       if (t.log.length === was.len) { was.pending = t.pending !== null; this.seen.set(t.id, was); continue; }
       let mine = false;
+      const sofar = Object.values(this.spent).reduce((a, c) => a + c, 0);
+      const row = this.chat.get(t.id) ?? { secs: 0, replies: 0 };
       for (const m of t.log.slice(was.len)) {
-        if (m.from === 'you') { this.spent.choosing += HUMAN.choose; this.spent.typing += m.text.length / HUMAN.mash; mine = true; } else this.spent.reading += m.text.length / HUMAN.read;
+        if (m.from === 'you') { this.spent.choosing += HUMAN.choose; this.spent.typing += m.text.length / HUMAN.mash; mine = true; row.replies += 1; } else this.spent.reading += m.text.length / HUMAN.read;
       }
       // A reply that was a haggling move, not an answer to a question: what did it win?
       if (mine && !was.pending && t.lastTactic && !state.meeting) {
-        const row = (this.tactics[t.lastTactic] ??= { uses: 0, gain: 0, lost: 0 });
+        const use = (this.tactics[t.lastTactic] ??= { uses: 0, gain: 0, lost: 0 });
         const won = t.person.role === 'seller' ? was.price - t.person.price : t.person.price - was.price;
-        row.uses += 1;
-        row.gain += won / Math.max(1, t.person.ask);
-        if (t.outcome === 'ghosted' || t.outcome === 'blocked') row.lost += 1;
+        use.uses += 1;
+        use.gain += won / Math.max(1, t.person.ask);
+        if (t.outcome === 'ghosted' || t.outcome === 'blocked') use.lost += 1;
       }
       spoke ||= mine;
+      row.secs += Object.values(this.spent).reduce((a, c) => a + c, 0) - sofar;
+      this.chat.set(t.id, row);
       this.seen.set(t.id, { len: t.log.length, price: t.person.price, pending: t.pending !== null });
     }
     const busy = state.meeting !== null || state.dive !== null;
@@ -307,6 +313,13 @@ export function review(play: (seed: string, who: Player, watch: Watch) => Played
   for (const x of knows) for (const o of x.log.outcomes.values()) ends[o] = (ends[o] ?? 0) + 1;
   const total = Object.values(ends).reduce((a, c) => a + c, 0);
   console.log(`\nHOW CHATS END (knows the game): ${Object.entries(ends).sort((x, y) => y[1] - x[1]).map(([o, n]) => `${o} ${pct(n / total)}`).join(', ')}`);
+  const by: Record<string, { n: number; secs: number; replies: number }> = {};
+  for (const x of knows) for (const [id, c] of x.log.chat) { const o = x.log.outcomes.get(id) ?? 'gone'; const row = (by[o] ??= { n: 0, secs: 0, replies: 0 }); row.n += 1; row.secs += c.secs; row.replies += c.replies; }
+  const chatSecs = Object.values(by).reduce((a, c) => a + c.secs, 0);
+  console.log('WHERE CHAT TIME GOES (knows the game): share of all chat time, then replies and seconds per chat');
+  for (const [o, v] of Object.entries(by).sort((x, y) => y[1].secs - x[1].secs)) console.log(`  ${o.padEnd(9)} ${pct(v.secs / chatSecs).padStart(4)}   ${(v.replies / v.n).toFixed(1).padStart(5)} replies   ${(v.secs / v.n).toFixed(0).padStart(4)} s`);
+  const deals = by.deal?.n ?? 1;
+  console.log(`  a finished deal costs ${(knows.reduce((n, x) => n + x.log.minutes(), 0) / deals).toFixed(1)} minutes of play all told; a run that wins closes ${Math.round(mean(wins.map((x) => [...x.log.outcomes.values()].filter((o) => o === 'deal').length)))} of them`);
   if (ranked.length > 1) console.log(`FIRST RELIC, weeks paid after taking it: ${ranked.map((x) => `${RELICS[x.id].name} ${x.weeks.toFixed(1)} (${x.n})`).join(', ')}`);
 
   const count = (m: Mark): number => lines.filter((l) => l.mark === m).length;
