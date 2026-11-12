@@ -19,11 +19,13 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   first-timer wins 0.8% and its median run pays two weeks. Rerun after changing rent, tiers or upgrades.
 - `npm run sim -- rent 0.87` — suggests a rent curve: each week set so that share of the knows-the-game runs
   still alive can pay. It prints the line for `src/content/run.ts` and writes nothing.
-- With no `?seed=` the game opens on the title screen: three save slots, a seed field, and the COLLECTION. A run
-  saves to its slot each morning. A `?seed=` run skips the title and never reads or writes a save or the
-  collection log, so test runs cannot clobber real ones. `game.sleep()` skips the morning save too.
-  The X on the browser bar (or Escape) asks, then goes back to the title; it saves the run as it stands unless
-  you are mid-meetup, mid-dive or picking a relic, when the morning's save is what you get back.
+- With no `?seed=` the game opens on the title: pick one of three save files, then that file's menu (CONTINUE,
+  NEW RUN, TUTORIAL, COLLECTION), then for a new run the kit and seed. Each file has its own run in progress and
+  its own collection log. A run saves each morning, and when you leave by the X on the browser bar (or Escape),
+  unless you are mid-meetup, mid-dive or picking a relic, when the morning's save stands.
+- `?seed=NAME` skips all of that and goes straight to the desk; it never reads or writes a save or a log.
+  `&kit=ID` picks the kit, `&coach=1` brings the tutorial's coach. `game.sleep()` skips the morning save too.
+- `npm run sim -- kits` — the knows-the-game bot plays every starting kit and prints how each fares.
 
 ## After every change
 
@@ -75,6 +77,12 @@ reloads it and wipes the run.
   new upgrade effect is a hook and a call site, the same as a relic. Buying is `src/sim/upgrades.ts`.
 - Anything that takes a listed item out of `state.inventory` must call `releaseStock()` (`src/sim/world.ts`), or chats
   about it stay open with nothing behind them. `settle()` does it for a sale.
+- A kit (`src/content/kits.ts`) is how a run starts: cash, stock, relics, the levels you begin at, Rep. It is data;
+  `newGame(seed, kit)` applies it. The default kit must stay exactly the old start, dice and all. What unlocks a
+  kit is checked against the file's collection log by `kitUnlocked()`.
+- The tutorial is a real run on `TUTORIAL_SEED` with a coach drawn over the notice board (`src/screens/coach.ts`).
+  What the coach says is `src/content/tutorial.ts`; what counts as having done a step is in coach.ts, by the same
+  id. Every step you do can also be skipped, so nobody gets stuck. Practice is never saved or collected.
 - The collection log (`src/collection.ts`, pure; drawn by `src/screens/collection.ts`) is what you have ever owned,
   met or held, across runs. `collect()` only records facts that stay true however often it looks, so it is called
   every second and never counts twice; the three tallies (runs, wins, evictions) are bumped once in `main.ts`.

@@ -15,6 +15,9 @@ import { RARITY_WEIGHTS, RELICS, RELIC_RARITIES, RELIC_VALUES } from '../src/con
 import { RELIC_OFFER, RELIC_SLOTS, RENT, START_CASH } from '../src/content/run.ts';
 import { UPGRADES } from '../src/content/upgrades.ts';
 import { DEFAULT_KIT, KITS } from '../src/content/kits.ts';
+import { TUTORIAL, TUTORIAL_SEED } from '../src/content/tutorial.ts';
+import { COACH_STEPS } from '../src/screens/coach.ts';
+import { newGame } from '../src/sim/game.ts';
 import { HOME, ROADS, SLOT_TICKS, ZONES } from '../src/content/town.ts';
 import { wrap } from '../src/ui/ui.ts';
 import { DIVE, FRAGILE, ITEM_SHAPES, JUNK, JUNK_WEIGHTS, SUNDAY_RULES, WEEKEND_NOTES } from '../src/content/weekend.ts';
@@ -303,6 +306,19 @@ for (const [id, u] of Object.entries(UPGRADES)) {
     }
   });
 }
+// The tutorial.
+for (const [id, text] of TUTORIAL) {
+  checkText(`tutorial ${id}`, text);
+  if (!COACH_STEPS.includes(id)) err(`tutorial ${id}: the coach has no such step`);
+  if (wrap(text, 17).length > 7 || wrap(text, 17).some((l) => l.length > 17)) err(`tutorial ${id}: does not fit the coach panel ("${text}")`);
+}
+if (new Set(TUTORIAL.map(([id]) => id)).size !== TUTORIAL.length) err('tutorial: a step id is used twice');
+{
+  const practiceRun = newGame(TUTORIAL_SEED);
+  const first = practiceRun.listings.slice(0, 4).filter((l) => !l.goods.fake && l.person.ask <= practiceRun.cash * 0.6);
+  if (first.length === 0) err(`tutorial: seed ${TUTORIAL_SEED} opens with nothing a beginner can afford on the first page. Pick another seed.`);
+}
+
 // Kits: the ways to start a run.
 if (!KITS[DEFAULT_KIT] || KITS[DEFAULT_KIT].unlock !== null) err('the default kit must exist and be unlocked from the start');
 for (const [id, k] of Object.entries(KITS)) {

@@ -2,14 +2,18 @@ import { Atlas } from './art/atlas.ts';
 import { GameAudio } from './audio/audio.ts';
 import { ITEM_ART } from './art/items.ts';
 import { RELIC_ART } from './art/relics.ts';
-import { collect, collectionCounts, emptyLog, restoreLog, serialiseLog } from './collection.ts';
+import { collect, collectionCounts, emptyLog, kitUnlocked, restoreLog, serialiseLog } from './collection.ts';
+import type { CollectionLog } from './collection.ts';
+import { TUTORIAL_SEED } from './content/tutorial.ts';
 import { Batch } from './render/batch.ts';
 import { PixelRenderer } from './render/pixel-renderer.ts';
 import type { Quality } from './render/pixel-renderer.ts';
+import { Coach } from './screens/coach.ts';
 import { CollectionScreen } from './screens/collection.ts';
 import { DeskScreen } from './screens/desk.ts';
 import { Feel } from './screens/feel.ts';
 import { TitleScreen } from './screens/title.ts';
+import type { FileInfo } from './screens/title.ts';
 import { finishPacking, leaveDive, place, pull, pullInfo, shoo, startDive } from './sim/dive.ts';
 import { act, flip, flipOptions, newGame, nextDay, optionsFor, setPrice, spawn } from './sim/game.ts';
 import { agenda, drive, meetAct, meetOptions, schedule, slotOptions, startMeeting } from './sim/meetup.ts';
@@ -21,7 +25,7 @@ import type { FlipAction, GameState } from './sim/types.ts';
 import { buyUpgrade, nextUpgrade, upgradeBlock, upgradeLevel } from './sim/upgrades.ts';
 import { endDay, takeRelic } from './sim/week.ts';
 import { UPGRADES } from './content/upgrades.ts';
-import { clearRun, loadLogText, loadMuted, loadRun, quarantineRun, SLOTS, storeLogText, storeMuted, storeRun } from './storage.ts';
+import { clearRun, eraseFile, FILES, loadLogText, loadMuted, loadRun, quarantineRun, storeLogText, storeMuted, storeRun } from './storage.ts';
 import { Ui } from './ui/ui.ts';
 import type { Input } from './ui/ui.ts';
 
@@ -51,72 +55,118 @@ let desk: DeskScreen | null = null;
 /** Whether this visit keeps anything: saves and the collection log. A `?seed=` test run keeps nothing. */
 const keep = fixedSeed === null;
 
-function savedRun(slot: number): GameState | null {
-  const text = loadRun(slot);
+function savedRun(file: number): GameState | null {
+  const text = loadRun(file);
   if (text === null) return null;
   const run = restore(text);
-  if (!run) quarantineRun(slot);
+  if (!run) quarantineRun(file);
   return run;
 }
 
-/** Everything you have ever had your hands on. A test run fills a scratch copy and throws it away. */
-const log = keep ? restoreLog(loadLogText()) : emptyLog();
-const saveLog = (): void => { if (keep) storeLogText(serialiseLog(log)); };
+/** The open save file and its collection log. */
+let file = 0;
+let log: CollectionLog = emptyLog();
+/** The log the run on screen writes to: the file's, or a throwaway for practice. */
+let book: CollectionLog = log;
+/** True while the run on screen is the tutorial: never saved, never collected. */
+let practice = false;
+const persists = (): boolean => keep && !practice;
+const saveLog = (): void => { if (persists()) storeLogText(file, serialiseLog(log)); };
 /** Seconds since the collection last looked at the run. */
 let sinceCollect = 0;
 
+const found = (l: CollectionLog): string => {
+  const n = collectionCounts(l);
+  return `${n.items.have + n.people.have + n.relics.have}/${n.items.of + n.people.of + n.relics.of}`;
+};
+function fileInfo(i: number): FileInfo {
+  const text = keep ? loadLogText(i) : null;
+  const run = keep ? savedRun(i) : null;
+  const l = restoreLog(text);
+  return { exists: text !== null || run !== null, found: found(l), runs: l.runs, bestWeeks: l.bestWeeks, run };
+}
+/** What the title shows for each file. Read from storage when something changes, not every frame. */
+let files: FileInfo[] = [];
+const refresh = (): void => { files = Array.from({ length: FILES }, (_, i) => fileInfo(i)); };
+refresh();
+
 let showCollection = false;
 const collection = new CollectionScreen(ui, batch, () => log, () => { showCollection = false; });
+let coach: Coach | null = null;
 
-const title = new TitleScreen(ui, batch, makeRandomSeedString(), Array.from({ length: SLOTS }, (_, i) => (keep ? savedRun(i) : null)), {
-  resume: (slot) => { const run = title.slots[slot]; if (run) play(run, false, slot); },
-  start: (slot, seed) => play(newGame(seed), true, slot),
-  erase: (slot) => { if (keep) clearRun(slot); title.slots[slot] = null; },
+const title = new TitleScreen(ui, batch, makeRandomSeedString(), {
+  files: () => files,
+  open: (i) => {
+    file = i;
+    const text = keep ? loadLogText(i) : null;
+    log = restoreLog(text);
+    // Opening an empty file makes it a file: from now on it shows as yours.
+    if (keep && text === null) storeLogText(i, serialiseLog(log));
+    refresh();
+    title.file = i;
+    title.mode = 'menu';
+  },
+  erase: (i) => { if (keep) eraseFile(i); refresh(); },
+  run: () => files[file]?.run ?? null,
+  resume: () => { const run = files[file]?.run; if (run) play(run, false); },
+  start: (seed, kit) => play(newGame(seed, kit), true),
+  tutorial: () => {
+    play(newGame(TUTORIAL_SEED), true, true);
+    coach = new Coach(ui, batch, backToTitle);
+  },
   collection: () => { showCollection = true; },
-  collected: () => { const n = collectionCounts(log); return `${n.items.have + n.people.have + n.relics.have}/${n.items.of + n.people.of + n.relics.of}`; },
+  collected: () => found(log),
+  kitOpen: (kit) => kitUnlocked(log, kit),
   reroll: makeRandomSeedString,
   muted: () => audio.muted,
 });
 
+function backToTitle(): void {
+  state = null;
+  desk = null;
+  coach = null;
+  practice = false;
+  refresh();
+  title.mode = 'menu';
+}
+
 /** Whether the run can be written down as it stands. Not in the middle of a meetup, a dive or a relic pick. */
 const savable = (run: GameState): boolean => run.phase === 'play' && !run.meeting && !run.dive;
 
-function play(run: GameState, fresh: boolean, slot: number): void {
+function play(run: GameState, fresh: boolean, asPractice = false): void {
+  practice = asPractice;
+  book = asPractice ? emptyLog() : log;
   state = run;
   desk = new DeskScreen(run, ui, batch, {
     morning: () => {
-      if (keep) storeRun(slot, serialise(run));
-      if (collect(log, run)) saveLog();
+      if (persists()) storeRun(file, serialise(run));
+      if (collect(book, run)) saveLog();
     },
     // A finished run cannot be resumed, even if the tab is closed on the result screen.
     ended: () => {
-      if (keep) clearRun(slot);
-      collect(log, run);
-      if (run.phase === 'won') log.wins += 1; else log.evictions += 1;
+      if (persists()) clearRun(file);
+      collect(book, run);
+      if (!asPractice) { if (run.phase === 'won') log.wins += 1; else log.evictions += 1; }
       saveLog();
     },
-    over: () => {
-      state = null;
-      desk = null;
-      title.slots[slot] = null;
-      title.seed = makeRandomSeedString();
-    },
-    quitNote: () => (!keep ? 'This is a test run. Nothing is kept.'
+    over: () => { backToTitle(); title.seed = makeRandomSeedString(); },
+    quitNote: () => (asPractice ? 'This is practice. Nothing is kept.' : !keep ? 'This is a test run. Nothing is kept.'
       : savable(run) ? 'Your run is saved right where you are.'
         : "You're in the middle of something, so you'll pick up from this morning."),
     quit: () => {
-      if (keep && savable(run)) storeRun(slot, serialise(run));
-      if (collect(log, run)) saveLog();
-      state = null;
-      desk = null;
-      // Read it back, so the title shows exactly what CONTINUE will give you.
-      title.slots[slot] = keep ? savedRun(slot) : null;
+      if (persists() && savable(run)) storeRun(file, serialise(run));
+      if (collect(book, run)) saveLog();
+      backToTitle();
     },
   }, feel);
-  if (fresh) { log.runs += 1; saveLog(); }
-  if (fresh && keep) storeRun(slot, serialise(run));
+  if (fresh && !asPractice) { log.runs += 1; saveLog(); }
+  if (fresh && persists()) storeRun(file, serialise(run));
 }
-if (fixedSeed !== null) play(newGame(fixedSeed), true, 0);
+// `?seed=NAME` goes straight to the desk; `&kit=ID` picks the kit and `&coach=1` brings the tutorial's coach along.
+if (fixedSeed !== null) {
+  play(newGame(fixedSeed, params.get('kit') ?? undefined), true, params.get('coach') === '1');
+  if (params.get('coach') === '1') coach = new Coach(ui, batch, backToTitle);
+}
 
 canvas.addEventListener('mousemove', (e) => {
   const p = renderer.toScreen(e.clientX, e.clientY);
@@ -155,7 +205,8 @@ function runFrame(dt: number, now: number): void {
   if (desk && state) {
     desk.update(dt);
     // The collection looks at the run once a second; what it writes down stays true however often it looks.
-    if ((sinceCollect += dt) >= 1) { sinceCollect = 0; if (collect(log, state)) saveLog(); }
+    if ((sinceCollect += dt) >= 1) { sinceCollect = 0; if (collect(book, state)) saveLog(); }
+    if (coach) coach.update(dt, state, desk.view);
   } else if (showCollection) collection.update(dt);
   else title.update(dt);
   if (ui.pressed) { audio.play('click'); ui.pressed = false; }
@@ -185,8 +236,9 @@ Object.assign(window, {
     get state() { return state; },
     get desk() { return desk; },
     renderer, input, title, audio, feel,
-    /** The collection log, and game.openCollection() to look at it from the title screen. */
-    log,
+    /** The open file's collection log, game.openCollection() to look at it, and the tutorial's coach when there is one. */
+    get log() { return log; },
+    get coach() { return coach; },
     openCollection() { showCollection = true; },
     get fps() { return fps; },
     /** Click at 480x270 screen coordinates on the next frame. */
