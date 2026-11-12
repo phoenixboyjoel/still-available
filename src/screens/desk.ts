@@ -15,7 +15,8 @@ import { AMBIENT, Batch, FLAT, RELIEF } from '../render/batch.ts';
 import { diveBlock, startDive } from '../sim/dive.ts';
 import { act, canMove, clockText, dayOver, flip, flipOptions, moveItem, openThread, optionsFor, setPrice, wait } from '../sim/game.ts';
 import { agenda, drive, driveBlock, meetAct, meetBlock, meetOptions, meetupFor, reachable, schedule, slotOptions, startMeeting, travelTicks, zoneName } from '../sim/meetup.ts';
-import { aThing, describe, guess, interest, quality, sight, space, spaceUsed } from '../sim/stock.ts';
+import { activeCombos } from '../sim/relics.ts';
+import { aThing, describe, guess, inStall, interest, quality, sight, space, spaceUsed } from '../sim/stock.ts';
 import { DAY_NAMES, STAT_IDS, TICKS_PER_DAY } from '../sim/types.ts';
 import { buyUpgrade, nextUpgrade, upgradeBlock, upgradeLevel } from '../sim/upgrades.ts';
 import { endDay, rentDueTonight, takeRelic } from '../sim/week.ts';
@@ -176,6 +177,7 @@ export class DeskScreen {
     this.drawBrowser();
     this.drawTabs();
     this.drawPortrait();
+    this.feel.draw(ui, b);
     if (this.leaving) {
       ui.input.clicked = click;
       this.drawLeaving();
@@ -256,7 +258,9 @@ export class DeskScreen {
       ui.panel(sx, sy, 28, 28, C.red0, C.red1, C.plum2);
       if (relic) this.batch.sprite(relic.art, sx + 4, sy + 4, RELIEF);
       else ui.panel(sx + 9, sy + 9, 10, 10, C.plum2, C.plum3, C.plum1);
-      if (ui.over(sx, sy, 28, 28)) ui.hint = relic ? `${relic.name}. ${relic.text}` : 'Relic slot. Empty. Make rent and the landlord hands one over.';
+      const combos = relic ? activeCombos(state).filter((c) => c.needs.includes(relic.id)).map((c) => ` COMBO ${c.name}: ${c.text}`).join('') : '';
+      if (relic && combos) this.batch.rect(sx + 22, sy + 2, 4, 4, C.yellow, FLAT);
+      if (ui.over(sx, sy, 28, 28)) ui.hint = relic ? `${relic.name}. ${relic.text}${combos}` : 'Relic slot. Empty. Make rent and the landlord hands one over.';
     }
 
     ui.lcd(x, 196, w, 68);
@@ -600,7 +604,7 @@ export class DeskScreen {
       if (chats > 0) b.rect(x + 3, y + 5, 5, 5, C.red2, FLAT);
       ui.label(ITEMS[o.itemId].name, x + 11, y + 4, C.plum1);
       ui.label(CONDITION_LABEL[o.cond], x + 88, y + 4, C.teal0);
-      ui.label(o.where === 'trunk' ? 'TRUNK' : o.dirty ? 'DIRTY' : o.defects.length ? 'FAULT' : '', x + 124, y + 4, C.red1);
+      ui.label(o.where === 'trunk' ? 'TRUNK' : inStall(state, o) ? 'STALL' : o.dirty ? 'DIRTY' : o.defects.length ? 'FAULT' : '', x + 124, y + 4, inStall(state, o) ? C.navy : C.red1);
       ui.labelRight(o.price === null ? 'NOT LISTED' : `$${o.price}`, x + w - 4, y + 4, o.price === null ? C.grey0 : C.red1);
       if (hot) {
         ui.hint = this.itemHint(o, true);

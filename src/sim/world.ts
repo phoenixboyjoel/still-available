@@ -6,7 +6,7 @@ import { HOME, MEET, ZONES } from '../content/town.ts';
 import { REAL_ONE_HIGH, nudgeLine, openingLine, roundPrice } from './negotiation.ts';
 import { HATE_HINTS, LOVE_HINTS, REGULARS, regularFace } from '../content/regulars.ts';
 import type { RegularDef } from '../content/regulars.ts';
-import { relicSum } from './relics.ts';
+import { activeCombos, relicSum } from './relics.ts';
 import type { Said } from './negotiation.ts';
 import type { PRNG } from './prng.ts';
 import { aThing, fitsIn, interest, plainGoods, reveal, roomFor, worth } from './stock.ts';
@@ -109,6 +109,11 @@ export function note(state: GameState, thread: Thread, text: string, tone: Tone 
 export function news(state: GameState, text: string, tone: Tone = 'plain'): void {
   state.news.push({ text, tone, day: state.day, tick: state.tick });
   if (state.news.length > NEWS_KEPT) state.news.shift();
+}
+
+/** Say so when picking something up has just switched a combo on. `had` is the ids that were on before. */
+export function comboNews(state: GameState, had: string[]): void {
+  for (const c of activeCombos(state)) if (!had.includes(c.id)) news(state, `COMBO: ${c.name}. ${c.text}`, 'rare');
 }
 
 /** Tell the player about something, in the chat it happened in if there is one. */

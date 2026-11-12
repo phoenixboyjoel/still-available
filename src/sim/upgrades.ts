@@ -2,7 +2,8 @@ import { HOME } from '../content/town.ts';
 import { UPGRADES } from '../content/upgrades.ts';
 import type { UpgradeLevel } from '../content/upgrades.ts';
 import type { GameState } from './types.ts';
-import { news } from './world.ts';
+import { activeCombos } from './relics.ts';
+import { comboNews, news } from './world.ts';
 
 /**
  * Buying upgrades. What an upgrade does is not here: each level is a row of numbers that answers
@@ -33,9 +34,11 @@ export function upgradeBlock(state: GameState, id: string): string {
 export function buyUpgrade(state: GameState, id: string): boolean {
   if (upgradeBlock(state, id) !== '') return false;
   const next = nextUpgrade(state, id)!;
+  const had = activeCombos(state).map((c) => c.id);
   state.cash -= next.price;
   state.ledger.spent += next.price;
   state.upgrades[id] = upgradeLevel(state, id) + 1;
   news(state, `Bought: ${UPGRADES[id].name}. ${next.text}`, 'rare');
+  comboNews(state, had);
   return true;
 }

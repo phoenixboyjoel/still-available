@@ -1,6 +1,8 @@
 import { RARITY_WEIGHTS, RELICS, RELIC_VALUES } from '../content/relics.ts';
 import type { RelicHook } from '../content/relics.ts';
 import { RELIC_OFFER, RELIC_SLOTS } from '../content/run.ts';
+import { COMBOS } from '../content/combos.ts';
+import type { ComboDef } from '../content/combos.ts';
 import { UPGRADES } from '../content/upgrades.ts';
 import type { GameState } from './types.ts';
 
@@ -12,11 +14,18 @@ import type { GameState } from './types.ts';
 
 type Row = Partial<Record<RelicHook, number>>;
 
+/** The combos switched on by what you hold right now. */
+export function activeCombos(state: GameState): ComboDef[] {
+  const has = (id: string): boolean => state.relics.includes(id) || (state.upgrades[id] ?? 0) > 0;
+  return Object.values(COMBOS).filter((c) => c.needs.every(has));
+}
+
 /** Every row of numbers you hold: one per relic, one per level of each upgrade bought. */
 function held(state: GameState): Row[] {
   const rows: Row[] = [];
   for (const id of state.relics) if (RELIC_VALUES[id]) rows.push(RELIC_VALUES[id]);
   for (const [id, level] of Object.entries(state.upgrades)) for (const l of UPGRADES[id]?.levels.slice(0, level) ?? []) rows.push(l.values);
+  for (const c of activeCombos(state)) rows.push(c.values);
   return rows;
 }
 

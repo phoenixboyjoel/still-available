@@ -3,9 +3,9 @@ import { RELICS } from '../content/relics.ts';
 import { RENT } from '../content/run.ts';
 import { SUNDAY } from '../content/weekend.ts';
 import { dayOver, foldLedger, nextDay } from './game.ts';
-import { grantRelic, rollRelics } from './relics.ts';
+import { activeCombos, grantRelic, rollRelics } from './relics.ts';
 import type { GameState } from './types.ts';
-import { news } from './world.ts';
+import { comboNews, news } from './world.ts';
 
 /** The end of a day, and the end of a week: rent, the relic the landlord hands over, and how a run ends. */
 
@@ -52,10 +52,12 @@ export function endDay(state: GameState): boolean {
 
 /** Take one of the relics on the table. Then it is Monday. */
 export function takeRelic(state: GameState, id: string): boolean {
+  const had = activeCombos(state).map((c) => c.id);
   if (state.phase !== 'relic' || !state.offer?.includes(id) || !grantRelic(state, id)) return false;
   state.offer = null;
   state.phase = 'play';
   nextDay(state);
   news(state, `You took the ${RELICS[id].name}. ${RELICS[id].text}`, 'rare');
+  comboNews(state, had);
   return true;
 }

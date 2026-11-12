@@ -14,6 +14,7 @@ import { PLAYER_LINES, TACTIC_LABELS } from '../src/content/lines/player.ts';
 import { RARITY_WEIGHTS, RELICS, RELIC_RARITIES, RELIC_VALUES } from '../src/content/relics.ts';
 import { RELIC_OFFER, RELIC_SLOTS, RENT, START_CASH } from '../src/content/run.ts';
 import { UPGRADES } from '../src/content/upgrades.ts';
+import { COMBOS, STALL } from '../src/content/combos.ts';
 import { DEFAULT_KIT, KITS } from '../src/content/kits.ts';
 import { HATE_HINTS, LOVE_HINTS, REGULARS } from '../src/content/regulars.ts';
 import { TUTORIAL, TUTORIAL_SEED } from '../src/content/tutorial.ts';
@@ -307,6 +308,19 @@ for (const [id, u] of Object.entries(UPGRADES)) {
     }
   });
 }
+// Combos.
+for (const [id, c] of Object.entries(COMBOS)) {
+  const at = `combo ${id}`;
+  if (c.id !== id) err(`${at}: id field says "${c.id}"`);
+  checkText(at, c.name); checkText(at, c.text);
+  if (c.name.length > 16) err(`${at}: name is over 16 characters`);
+  if (c.needs.length < 2) err(`${at}: needs at least two things`);
+  for (const n of c.needs) if (!RELICS[n] && !UPGRADES[n]) err(`${at}: needs "${n}", which is neither a relic nor an upgrade`);
+  if (Object.keys(c.values).length === 0) err(`${at}: does nothing`);
+  for (const [hook, v] of Object.entries(c.values)) if (hook.endsWith('Mul') ? !(v > 0) : !(v > 0)) err(`${at}: ${hook} ${v} would not help`);
+}
+if (STALL.size < 2 || STALL.mul <= 1) err('a stall must take two or more things and be worth having');
+
 // The cast.
 {
   const names = new Set<string>();

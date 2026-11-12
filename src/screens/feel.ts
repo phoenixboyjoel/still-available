@@ -2,7 +2,12 @@ import type { GameAudio } from '../audio/audio.ts';
 import type { SfxName } from '../audio/sounds.ts';
 import { WEEKEND_NOTES } from '../content/weekend.ts';
 import type { PixelRenderer } from '../render/pixel-renderer.ts';
+import { activeCombos } from '../sim/relics.ts';
 import type { GameState, Outcome } from '../sim/types.ts';
+import type { Ui } from '../ui/ui.ts';
+import { FLAT } from '../render/batch.ts';
+import type { Batch } from '../render/batch.ts';
+import { C } from '../art/palette.ts';
 
 /**
  * Sound and feel. The sim knows nothing about either: `Watcher` compares the state with what it
@@ -114,8 +119,15 @@ const SHAKE: Partial<Record<FeelEvent, number>> = { blocked: 1, scammed: 1, evic
 const FLASH: Partial<Record<FeelEvent, number>> = { blocked: 1, scammed: 1, evicted: 1 };
 const FLICKER: Partial<Record<FeelEvent, number>> = { message: 1, talk: 0.3, morning: 0.6 };
 
+/** A bit of text that floats up off the screen and fades: money in, money out, a combo landing. */
+interface Pop { text: string; x: number; y: number; colour: number; scale: number; age: number; life: number }
+
 export class Feel {
   private watcher = new Watcher();
+  private pops: Pop[] = [];
+  private combos = -1;
+  private lastCash = 0;
+  private lastRep = 0;
   /** The cash figure on the desk: it runs after the real one instead of jumping. */
   cash = 0;
   private cashFrac = 0;
@@ -133,6 +145,18 @@ export class Feel {
     r.shake = Math.max(r.shake, SHAKE[event] ?? 0);
     r.flash = Math.max(r.flash, FLASH[event] ?? 0);
     r.flicker = Math.max(r.flicker, FLICKER[event] ?? 0);
+  }
+
+  /** Draw what is floating. Call last, so it lands on top of everything. */
+  draw(ui: Ui, b: Batch): void {
+    for (const p of this.pops) {
+      const rise = Math.round(Math.min(p.age, 0.6) * 16);
+      // A dark plate with a bright edge underneath, so it reads over any panel.
+      const w = p.text.length * 6 * p.scale + 6, h = 8 * p.scale + 4;
+      b.rect(Math.round(p.x - w / 2) - 1, p.y - rise - 3, w + 2, h + 2, p.colour, FLAT);
+      b.rect(Math.round(p.x - w / 2), p.y - rise - 2, w, h, C.black, FLAT);
+      ui.labelCentre(p.text, p.x - 100, 200, p.y - rise, p.colour, p.scale);
+    }
   }
 
   /** A key went down while typing a reply. */
@@ -154,6 +178,23 @@ export class Feel {
     for (const e of this.watcher.poll(state, reading)) this.fire(e);
     if (this.bump && (this.bump.t += dt) >= 0.4) this.bump = null;
     this.target = state.cash;
+    for (const p of this.pops) p.age += dt;
+    this.pops = this.pops.filter((p) => p.age < p.life);
+    const on = activeCombos(state);
+    if (this.combos >= 0 && on.length > this.combos && this.started) {
+      this.pops.push({ text: `COMBO! ${on[on.length - 1].name.toUpperCase()}`, x: 223, y: 118, colour: C.yellow, scale: 2, age: 0, life: 2.4 });
+      this.audio.play('relic');
+      this.renderer.flicker = Math.max(this.renderer.flicker, 0.6);
+    }
+    this.combos = on.length;
+    if (this.started) {
+      const money = state.cash - this.lastCash, rep = state.rep - this.lastRep;
+      // Each one starts a line below the last, so two in a row stack instead of landing on each other.
+      const stacked = this.pops.filter((p) => p.x === 48 && p.y < 150).length;
+      if (money !== 0) this.pops.push({ text: `${money > 0 ? '+' : '-'}$${Math.abs(money)}`, x: 48, y: 116 + stacked * 13, colour: money > 0 ? C.yellow : C.red3, scale: 1, age: 0, life: 1.4 });
+      if (rep !== 0) this.pops.push({ text: `REP ${rep > 0 ? '+' : ''}${rep}`, x: 48, y: 192, colour: rep > 0 ? C.yellow : C.red3, scale: 1, age: 0, life: 1.4 });
+    }
+    this.lastCash = state.cash; this.lastRep = state.rep;
     if (!this.started) { this.cash = state.cash; this.started = true; return; }
     if (this.cash === state.cash) return;
     // Covers the gap in about half a second however big it is, a dollar at a time when it is small.

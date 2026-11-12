@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { SHELF_SPACE, TRUNK_SPACE } from '../src/content/flipping.ts';
+import { COMBOS, STALL } from '../src/content/combos.ts';
 import { UPGRADES } from '../src/content/upgrades.ts';
 import { flipOptions, newGame, nextDay, setPrice } from '../src/sim/game.ts';
 import { drive } from '../src/sim/meetup.ts';
-import { grantRelic, relicMul, relicSum } from '../src/sim/relics.ts';
+import { activeCombos, grantRelic, relicMul, relicSum } from '../src/sim/relics.ts';
 import { restore, serialise } from '../src/sim/save.ts';
-import { guess, interest, plainGoods, space } from '../src/sim/stock.ts';
+import { guess, inStall, interest, plainGoods, space } from '../src/sim/stock.ts';
 import type { GameState } from '../src/sim/types.ts';
 import { buyUpgrade, nextUpgrade, upgradeBlock, upgradeLevel } from '../src/sim/upgrades.ts';
 import { own } from '../src/sim/world.ts';
@@ -91,10 +92,35 @@ describe('upgrades', () => {
     const state = rich('U6');
     grantRelic(state, 'thermos');
     buyUpgrade(state, 'coffee');
-    expect(relicSum(state, 'dayTicks')).toBe(4 + UPGRADES.coffee.levels[0].values.dayTicks!);
+    // The two stack, and holding both is a combo with a little more on top.
+    expect(relicSum(state, 'dayTicks')).toBe(4 + UPGRADES.coffee.levels[0].values.dayTicks! + COMBOS.nosleep.values.dayTicks!);
     grantRelic(state, 'toolbox');
     buyUpgrade(state, 'bench');
     expect(relicMul(state, 'repairMul')).toBeCloseTo(0.5 * UPGRADES.bench.levels[0].values.repairMul!, 6);
+  });
+
+  it('a combo switches on only when you hold everything it needs, and says so', () => {
+    const state = rich('U8');
+    expect(activeCombos(state)).toEqual([]);
+    grantRelic(state, 'labelMaker');
+    expect(activeCombos(state)).toEqual([]);
+    const before = relicSum(state, 'qualityAdd');
+    buyUpgrade(state, 'photo');
+    expect(activeCombos(state).map((c) => c.id)).toEqual(['proseller']);
+    expect(relicSum(state, 'qualityAdd')).toBe(before + UPGRADES.photo.levels[0].values.qualityAdd! + COMBOS.proseller.values.qualityAdd!);
+    expect(state.news.some((n) => n.text.startsWith('COMBO: Pro Seller'))).toBe(true);
+  });
+
+  it('three of a kind listed at once is a stall, and a stall draws more buyers', () => {
+    const state = rich('U9');
+    const tools = ['drill', 'sockets', 'saw'].map((id) => state.inventory.find((o) => o.itemId === id) ?? own(state, plainGoods(id), 0, 'shelf'));
+    setPrice(state, tools[0].uid, 60);
+    setPrice(state, tools[1].uid, 50);
+    const alone = interest(state, tools[0]);
+    expect(inStall(state, tools[0])).toBe(false);
+    setPrice(state, tools[2].uid, 190);
+    expect(inStall(state, tools[0])).toBe(true);
+    expect(interest(state, tools[0])).toBeCloseTo(alone * STALL.mul, 6);
   });
 
   it('what you bought survives a save', () => {

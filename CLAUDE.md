@@ -17,7 +17,7 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   Rerun it after changing any number in `src/content`; `npm run sim -- 200` is quicker.
 - `npm run sim -- full` — 300 whole runs each for two bots, a careful first-timer and one that knows the game,
   with a table week by week. A line starting `STALLED` means a bot found nothing that moved the clock: a bug.
-  On 2026-11-11, 500 runs: the knows-the-game bot wins 28.4% and the first-timer 0.4%.
+  On 2026-11-11, 500 runs: the knows-the-game bot wins 36.4% and the first-timer 0.6%.
 - `npm run sim -- rent 0.87` — suggests a rent curve: each week set so that share of the knows-the-game runs
   still alive can pay. It prints the line for `src/content/run.ts` and writes nothing.
 - With no `?seed=` the game opens on the title: pick one of three save files, then that file's menu (CONTINUE,
@@ -84,6 +84,11 @@ reloads it and wipes the run.
   Never randomise a regular's tastes: the player learning them is the point. A chat records `sawHot` / `sawSoft`
   when you set one off, the collection log keeps it per save file, and the profile page shows it under YOUR NOTES.
   A new person is a row in that file. The bot that knows the game reads each person's tastes directly.
+- A combo (`src/content/combos.ts`) is one more row of hook numbers that switches on while you hold everything it
+  needs, relics and upgrades alike; `activeCombos()` in `src/sim/relics.ts` decides. A stall is three or more
+  things of one category listed at once, and multiplies buyer interest in each (`inStall`, `STALL`).
+- Pop-ups (money in and out, Rep, COMBO!) are `Feel`'s: it sees the change in the state and floats the text. The
+  sim does not know they exist.
 - A kit (`src/content/kits.ts`) is how a run starts: cash, stock, relics, the levels you begin at, Rep. It is data;
   `newGame(seed, kit)` applies it. The default kit must stay exactly the old start, dice and all. What unlocks a
   kit is checked against the file's collection log by `kitUnlocked()`.

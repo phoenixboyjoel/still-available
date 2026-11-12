@@ -2,6 +2,7 @@ import {
   CONDITION_LABEL, CONDITION_VALUE, DEFECTS, DEFECT_CHANCE, DIRTY_VALUE, FAKE_VALUE, GUESS_SPREAD, INSIGHT, INTEREST,
   SECOND_DEFECT_CHANCE, SHELF_SPACE, SIZE_UNITS, TIERS, TRUNK_SPACE,
 } from '../content/flipping.ts';
+import { STALL } from '../content/combos.ts';
 import { ITEMS } from '../content/items.ts';
 import { MEET } from '../content/town.ts';
 import type { PRNG } from './prng.ts';
@@ -191,6 +192,13 @@ export function partsCost(state: GameState, itemId: string, parts: number): numb
   return Math.round(parts * TIERS.parts[ITEMS[itemId].tier - 1] * relicMul(state, 'partsMul'));
 }
 
+/** Whether this listed item is part of a stall: enough things of its kind up for sale at once. */
+export function inStall(state: GameState, o: OwnedItem): boolean {
+  if (o.price === null) return false;
+  const kind = ITEMS[o.itemId].category;
+  return state.inventory.filter((i) => i.price !== null && ITEMS[i.itemId].category === kind).length >= STALL.size;
+}
+
 export function interest(state: GameState, o: OwnedItem): number {
   if (o.price === null) return 0;
   const r = o.price / worth(o);
@@ -200,5 +208,5 @@ export function interest(state: GameState, o: OwnedItem): number {
     if (r > c[i - 1][0] && r <= c[i][0]) mult = c[i - 1][1] + ((r - c[i - 1][0]) / (c[i][0] - c[i - 1][0])) * (c[i][1] - c[i - 1][1]);
   }
   const rep = Math.max(INTEREST.repClamp[0], Math.min(INTEREST.repClamp[1], 1 + INTEREST.perRep * state.rep));
-  return (INTEREST.base + INTEREST.perQuality * (quality(o) + relicSum(state, 'qualityAdd'))) * mult * rep * TIERS.interest[ITEMS[o.itemId].tier - 1];
+  return (INTEREST.base + INTEREST.perQuality * (quality(o) + relicSum(state, 'qualityAdd'))) * mult * rep * TIERS.interest[ITEMS[o.itemId].tier - 1] * (inStall(state, o) ? STALL.mul : 1);
 }
