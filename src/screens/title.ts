@@ -68,9 +68,9 @@ export class TitleScreen {
     ui.hint = '';
     b.begin();
     b.setLights(0.74, [{ x: 240, y: -40, z: 120, radius: 560, power: 0.55 }, { x: 240, y: 300, z: 60, radius: 200, power: 0.25 }]);
-    b.rect(0, 0, 480, 270, C.teal1);
-    b.rect(2, 2, 476, 266, C.teal0);
-    b.rect(3, 3, 474, 264, C.teal1);
+    b.rect(0, 0, 480, 270, C.plum3);
+    b.rect(2, 2, 476, 266, C.black);
+    b.rect(3, 3, 474, 264, C.plum2);
 
     if (this.mode === 'setup') this.drawSetup();
     else {

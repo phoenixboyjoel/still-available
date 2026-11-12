@@ -29,8 +29,8 @@ export class CollectionScreen {
     ui.hint = '';
     b.begin();
     b.setLights(0.78, [{ x: 240, y: -40, z: 120, radius: 560, power: 0.5 }]);
-    b.rect(0, 0, 480, 270, C.teal1);
-    b.rect(2, 2, 476, 266, C.teal0);
+    b.rect(0, 0, 480, 270, C.plum3);
+    b.rect(2, 2, 476, 266, C.black);
     b.rect(3, 3, 474, 264, C.lcd);
 
     ui.label('COLLECTION', 9, 9, C.red1);

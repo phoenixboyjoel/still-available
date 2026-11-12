@@ -169,9 +169,9 @@ export class DeskScreen {
       { x: 415, y: 62, z: 40, radius: 130, power: 0.45 },   // portrait monitor glow
       { x: 223, y: 300, z: 60, radius: 160, power: 0.2 },   // bounce from the desk
     ]);
-    b.rect(0, 0, 480, 270, C.teal1);
-    b.rect(2, 2, 476, 266, C.teal0);
-    b.rect(3, 3, 474, 264, C.teal1);
+    b.rect(0, 0, 480, 270, C.plum3);
+    b.rect(2, 2, 476, 266, C.black);
+    b.rect(3, 3, 474, 264, C.plum2);
 
     this.drawStatus();
     this.drawBrowser();

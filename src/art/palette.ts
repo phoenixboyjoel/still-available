@@ -1,13 +1,17 @@
-/** The 24 colours. Everything on screen is quantised back to these by the renderer. */
+/**
+ * The 24 colours. Everything on screen is quantised back to these by the renderer.
+ * Second version (2026-11-11): the same slots doing the same jobs, brighter and more saturated,
+ * for a chunkier, friendlier look. The first, grittier set is in git history at 4fa6166.
+ */
 export const PALETTE_HEX = [
-  '#0f0a14', '#1f1424', '#33203a', '#4a2c4a', // 0-3  plum darks
-  '#243532', '#3c5650', '#5e8272', '#8fb09a', // 4-7  teal greens
-  '#c3d6b6', '#ece6c8',                       // 8-9  lcd pale, cream
-  '#6e1a2c', '#a3243a', '#d43a3f', '#ef6a45', // 10-13 reds
-  '#f6a04a', '#f8d266',                       // 14-15 orange, yellow
-  '#7a4a32', '#b07a4c', '#e0b98a',            // 16-18 browns, skin
-  '#2c3f66', '#4a6fa0', '#86b5d6',            // 19-21 blues
-  '#5c5470', '#a39cb0',                       // 22-23 greys
+  '#120c1c', '#231736', '#3a2356', '#5a3472', // 0-3  plum darks
+  '#1f4a4a', '#2f7a6e', '#4fb08a', '#9ad9a8', // 4-7  teal greens
+  '#d6efc0', '#fbf0d0',                       // 8-9  lcd pale, cream
+  '#8a1838', '#c8243f', '#ef3d45', '#ff7a4d', // 10-13 reds
+  '#ffab3d', '#ffe14d',                       // 14-15 orange, yellow
+  '#8a4d2c', '#c98442', '#f2c58e',            // 16-18 browns, skin
+  '#2a4590', '#3f85d6', '#84ccf2',            // 19-21 blues
+  '#6a6088', '#b3aecb',                       // 22-23 greys
 ] as const;
 
 export const C = {
