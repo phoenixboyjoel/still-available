@@ -54,6 +54,12 @@ export const COMBOS: Combo[] = [
 ];
 
 /** How a hot button or soft spot bends the reaction on top of the table. */
+/**
+ * A chat you have answered is still there in the morning, a little shorter of patience. One you never answered
+ * goes cold. Until 2026-11-12 every open chat went cold at bedtime, which in a 24-tick day threw away about 19 a run.
+ */
+export const OVERNIGHT = { patience: 1 };
+
 export const HOT = { mood: -1, patience: -1, real: -15, concedeMul: 0 };
 export const SOFT = { mood: 1, patience: 0, real: 10, concedeAdd: 0.4 };
 

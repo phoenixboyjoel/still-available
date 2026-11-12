@@ -328,3 +328,50 @@ Still wrong by the critic's bars:
 - Knowing the game adds only 0.1 weeks paid over playing carefully, though it wins half again as often.
 - Upgrades do not pay for themselves in four weeks. The bot wins as often buying none.
 - The bot's old relic order was tuned for eight weeks and has not been redone.
+
+## Fewer wasted chats (2026-11-12)
+
+Counting why chats ended (a temporary counter, 100 runs of the bot that knows the game) showed where
+the play time went. Per run: about 17 agreed deals ended in a no-show, and about 19 open chats were
+wiped at bedtime, 10 of them ones the player had already answered. A run closed about 43 deals, so
+nearly as many haggles were thrown away as finished.
+
+What changed:
+
+- A chat you have made a move in is still there in the morning, one point of patience shorter
+  (`OVERNIGHT` in `src/content/archetypes.ts`). One you never answered still goes cold.
+- No-shows are rarer: the Ghoster 0.3 (from 0.45), the Freebie Seeker 0.15 (0.25), the Lowballer 0.08
+  (0.12), and a pickup at your door multiplies that by 1.25, not 1.5.
+- Those two alone took the bot that knows the game from 33% of runs won to 77%. That slack was spent on
+  the clock, not on rent: a day is now 8:00 to 17:00, 18 ticks, not 24.
+- Rent is 160, 320, 680, 1600.
+
+What the bots do with it: over 500 runs the one that knows the game wins 31.6% and the careful
+first-timer 20.6%; week one is paid 88.7% of the time (1000 runs). The critic (300 runs) puts a win at
+about 105 minutes and 63 deals, 1.8 minutes a deal; 40% of chats now end in a deal (it was 30%) and 17%
+ghosted (32%). Kits (300 runs): Box of Junk 31%, Dad's Garage 17%, Crate Digger 28%, Smooth Talker 35%,
+Deep Pockets 20%. Dad's Garage and Deep Pockets have fallen behind and were not retuned.
+
+What did not work, measured:
+
+- A bot that sells cheap at the weekend when short of the rent. Both bots lost more runs: the stock it
+  dumped would mostly have sold at a fair price, and the stake for next week went with it.
+- Raising the early rents to make week one closer (200 or 220). Wins fell to 15 to 22%: whoever starts
+  week two with a thin stake does not recover.
+- Fewer buyers (2.5 messages a day down to 1.8). It barely cut the number of deals and narrowed the gap
+  between the two bots.
+- A 16-tick day. The bot that knows the game won 12%.
+- Changing the knowing bot's habits (no upgrades, shorter listening, fewer open buys). All within noise.
+- A stronger loved reply (0.6, and 20 Real One). The first-timer gained as much as the bot that knows
+  the people, because it lands on loved replies by chance.
+
+Still wrong by the critic's bars:
+
+- Close rent nights are 17%. The middle half of Sunday purses runs from about 0.9 to 2.1 times the rent
+  in every week after the first, and no rent curve tried narrows that. It probably needs a rule, not a
+  number: a way to scrape through when short (pay late with a fee, or a pawn shop).
+- Knowing the people adds 0.1 weeks paid. The two bots share the same idea of what things are worth,
+  which a real first-timer would not, so this measure likely understates what a person learns.
+- A win is 105 minutes against a bar of 75. One exchange in chat is about one tick and about ten seconds,
+  so the only lever left is fewer ticks.
+- Upgrades still do not pay back, and the knowing bot's relic order is still the eight-week one.

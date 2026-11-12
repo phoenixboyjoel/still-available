@@ -14,7 +14,7 @@ export const ghoster: ArchetypeDef = {
   startMood: [0, 1],
   startReal: [45, 55],
   replyWindow: 4,
-  noShow: 0.45,
+  noShow: 0.3,
   doorHaggle: 0.05,
   reactions: {
     lowball: { mood: 0, patience: -1, real: 0, concede: 0.6 },

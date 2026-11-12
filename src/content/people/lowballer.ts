@@ -13,7 +13,7 @@ export const lowballer: ArchetypeDef = {
   startMood: [0, 1],
   startReal: [40, 50],
   replyWindow: 8,
-  noShow: 0.12,
+  noShow: 0.08,
   doorHaggle: 0.45,
   reactions: {
     lowball: { mood: 0, patience: -1, real: 2, concede: 0.12 },

@@ -342,7 +342,7 @@ export class DeskScreen {
       ui.labelCentre('The landlord is at the door.', MID.x, MID.w, 170, C.plum1);
       ui.labelCentre(short > 0 ? `You're $${short} short.` : `$${state.rent}, and you have it.`, MID.x, MID.w, 180, short > 0 ? C.red1 : C.teal0);
     } else {
-      ui.labelCentre('Open chats go cold overnight.', MID.x, MID.w, 170, C.teal0);
+      ui.labelCentre('Unanswered chats go cold overnight.', MID.x, MID.w, 170, C.teal0);
       ui.labelCentre('Anything agreed is booked for 9:00.', MID.x, MID.w, 180, C.teal0);
     }
     const text = !due ? 'SLEEP' : short > 0 ? 'OPEN THE DOOR' : `PAY $${state.rent}`;

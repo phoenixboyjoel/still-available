@@ -1,4 +1,4 @@
-import { ARCHETYPES, FEED_SIZE, SELLER_WEIGHTS } from '../content/archetypes.ts';
+import { ARCHETYPES, FEED_SIZE, OVERNIGHT, SELLER_WEIGHTS } from '../content/archetypes.ts';
 import { FLIP_TICKS, HUSTLE_SAVING, STAT_XP } from '../content/flipping.ts';
 import { DEFAULT_KIT, KITS } from '../content/kits.ts';
 import { REGULARS } from '../content/regulars.ts';
@@ -298,8 +298,8 @@ export function foldLedger(state: GameState): void {
 }
 
 /**
- * Morning. You wake up at home with the car unloaded as far as the shelves allow. Haggles left
- * open go cold. A price agreed with no time fixed is booked for first thing. Listings stay up.
+ * Morning. You wake up at home with the car unloaded as far as the shelves allow. A haggle you
+ * never answered goes cold; one you were in the middle of is still there, less patient. A price agreed with no time fixed is booked for first thing. Listings stay up.
  */
 export function nextDay(state: GameState): void {
   foldLedger(state);
@@ -309,6 +309,10 @@ export function nextDay(state: GameState): void {
   for (const t of state.threads) {
     if (t.outcome === 'agreed' && !meetupFor(state, t.id)) schedule(state, t.id, 'tomorrow');
     if (t.outcome === 'open') {
+      // Asking whether it is still available is not a haggle: you have to have made a move.
+      const talking = t.lastTactic !== null;
+      if (talking) t.person.patience -= OVERNIGHT.patience;
+      if (talking && t.person.patience > 0) continue;
       t.outcome = 'ghosted';
       t.pending = null;
       t.replyBy = null;
@@ -317,6 +321,7 @@ export function nextDay(state: GameState): void {
   }
   state.day += 1;
   state.tick = -relicSum(state, 'dayTicks');
+  for (const t of state.threads) if (t.outcome === 'open') awaitReply(state, t);
   state.zone = HOME;
   for (const o of state.inventory) {
     o.asks = 0;

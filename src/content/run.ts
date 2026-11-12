@@ -6,10 +6,10 @@ export const START_CASH = 150;
 /**
  * Rent due each Sunday night, week by week. Paying the last one wins the run. A run was eight weeks
  * (300 to 5200) until 2026-11-11, when the critic timed a win at nine hours and 300 deals. Four weeks
- * of shorter days, set by hand against `npm run sim -- full` so the bot that knows the game wins
+ * of shorter days (shorter again on 2026-11-12), set by hand against `npm run sim -- full` so the bot that knows the game wins
  * about one run in three (docs/run-economy.md, "The short run").
  */
-export const RENT = [160, 330, 720, 1700];
+export const RENT = [160, 320, 680, 1600];
 
 /** Scam reports a day that earn a point of Rep. Past that, the account still goes but nobody thanks you. */
 export const REPORT_REP_PER_DAY = 1;

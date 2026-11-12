@@ -38,7 +38,7 @@ export const MEET = {
   /** Ticks you stand around before accepting nobody is coming. */
   noShowWait: 1,
   /** People coming to you flake more than people you drive to. */
-  pickupNoShowMul: 1.5,
+  pickupNoShowMul: 1.25,
   /** At the door, a buyer offers this share of the agreed price; a seller asks this share. */
   doorCut: [0.75, 0.9] as [number, number],
   doorRaise: [1.1, 1.2] as [number, number],

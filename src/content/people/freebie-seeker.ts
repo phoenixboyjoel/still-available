@@ -13,7 +13,7 @@ export const freebieSeeker: ArchetypeDef = {
   startMood: [0, 1],
   startReal: [45, 55],
   replyWindow: 6,
-  noShow: 0.25,
+  noShow: 0.15,
   doorHaggle: 0.4,
   reactions: {
     lowball: { mood: -2, patience: -1, real: -10, concede: 0.05 },

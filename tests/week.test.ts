@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { OVERNIGHT } from '../src/content/archetypes.ts';
 import { TRUNK_SPACE } from '../src/content/flipping.ts';
 import { RELICS, RELIC_VALUES } from '../src/content/relics.ts';
 import { RELIC_OFFER, RELIC_SLOTS, RENT, START_CASH } from '../src/content/run.ts';
@@ -258,5 +259,28 @@ describe('saving', () => {
     const over = newGame('S2');
     over.phase = 'evicted';
     expect(restore(serialise(over))).toBeNull();
+  });
+});
+
+describe('overnight', () => {
+  it('keeps a chat you were in the middle of, less patient, and lets one you never answered go cold', () => {
+    const state = newGame('N1');
+    state.cash = 1000;
+    const talking = spawn(state, 'estateGrandma', 'lamp');
+    const ignored = spawn(state, 'estateGrandma', 'lamp');
+    // Granny opens with a story. Hear it out, then make a move.
+    while (talking.pending) act(state, talking.id, optionsFor(state, talking).find((o) => o.enabled)!.key);
+    const reply = optionsFor(state, talking).find((o) => o.enabled && ['fair', 'split', 'firm', 'stall'].includes(o.key))!;
+    expect(act(state, talking.id, reply.key)).toBe(true);
+    expect(talking.outcome).toBe('open');
+    const patience = talking.person.patience;
+    nextDay(state);
+    expect(talking.outcome).toBe('open');
+    expect(talking.person.patience).toBe(patience - OVERNIGHT.patience);
+    expect(talking.replyBy).toBeGreaterThan(state.tick);
+    expect(ignored.outcome).toBe('ghosted');
+    // Night after night it runs out.
+    for (let i = 0; i < 20 && talking.outcome === 'open'; i++) nextDay(state);
+    expect(talking.outcome).toBe('ghosted');
   });
 });

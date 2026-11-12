@@ -3,7 +3,7 @@
 Engine: Vite + TypeScript + three.js (no other runtime libraries) - Repo: `C:\PFS\projects\still-available` - Vault note: TODO(joel): no project code or vault note assigned yet
 
 Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. The run: `docs/run-economy.md`. It was eight weeks; since 2026-11-11 it is four weeks
-of 8:00 to 20:00 days in half-hour ticks ("The short run" there), about 70 deals and two hours a win by the critic's estimate. First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
+of 8:00 to 17:00 days in half-hour ticks ("The short run" and "Fewer wasted chats" there), about 63 deals and 105 minutes a win by the critic's estimate. First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
 flicker, the cash tick-up and portrait reactions). Nothing here has been hand-played or tuned by ear yet.
 
 ## Run
@@ -13,11 +13,12 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   FULL TUBE (`high`: dither everywhere, bloom, grain, scanlines). They are the `LOOKS` table in `pixel-renderer.ts`.
   F4 turns sound off and on (remembered).
 - `npm run test` — sim tests. `npm run validate` — content gate. `npm run typecheck`. `npm run build`.
-- `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (90.5% on 2026-11-11, on the four-week run).
+- `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (88.7% on 2026-11-12).
   Rerun it after changing any number in `src/content`; `npm run sim -- 200` is quicker.
 - `npm run sim -- full` — 300 whole runs each for two bots, a careful first-timer and one that knows the game,
   with a table week by week. A line starting `STALLED` means a bot found nothing that moved the clock: a bug.
-  On 2026-11-11, 500 runs: the knows-the-game bot wins 33.6% and the first-timer 20.6%.
+  On 2026-11-12, 500 runs: the knows-the-game bot wins 31.6% and the first-timer 20.6%. `try=160,320,680,1600`
+  on the end plays any sim mode against another rent curve without writing it.
 - `npm run sim -- rent 0.87` — suggests a rent curve: each week set so that share of the knows-the-game runs
   still alive can pay. It prints the line for `src/content/run.ts` and writes nothing.
 - With no `?seed=` the game opens on the title: pick one of three save files, then that file's menu (CONTINUE,
@@ -28,9 +29,9 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   `&kit=ID` picks the kit, `&coach=1` brings the tutorial's coach. `game.sleep()` skips the morning save too.
 - `npm run sim -- review` — the critic (`tools/critic.ts`): four bots (first-timer, knows the game, replies at random,
   builds at random) play 200 whole runs each; it estimates minutes per run and marks each measure GOOD, OK or SHITE.
-  The seconds-per-action table (`HUMAN`) and the bars (`BAR`) are judgments, at the top of that file. On 2026-11-11:
-  three marks are SHITE: run length (about 128 minutes a win, down from 527), skill (knowing the game adds 0.1
-  weeks paid, though it wins 29% against 20%), and close rent nights (18%).
+  The seconds-per-action table (`HUMAN`) and the bars (`BAR`) are judgments, at the top of that file. On 2026-11-12:
+  two marks are SHITE: skill (knowing the game adds 0.1 weeks paid, though it wins 32% against 26%) and close rent
+  nights (17%). Run length is OK at about 105 minutes a win (it was 527, then 128).
 - `npm run sim -- kits` — the knows-the-game bot plays every starting kit and prints how each fares.
 
 ## After every change
@@ -55,11 +56,13 @@ reloads it and wipes the run.
 - Every random roll goes through `state.rng` (seeded). No `Math.random` in the sim.
 - Numbers live in `src/content`, never in UI code. One file per character in `src/content/people/`
   holds that archetype's numbers and its lines; shared tables are in `archetypes.ts`.
-- A tick is `TICK_MINUTES` (30) and a day is `TICKS_PER_DAY` (24) of them, both in `src/sim/types.ts`. Never write
+- A tick is `TICK_MINUTES` (30) and a day is `TICKS_PER_DAY` (18) of them, both in `src/sim/types.ts`. Never write
   15, 30 or 56 into a screen or a line of copy: multiply by `TICK_MINUTES`.
 - The clock only moves through `advance()` in `src/sim/world.ts`; that is also where buyers find your
   listings, people you left waiting lose patience, and meetups get missed. `world.ts` is shared
   plumbing; commands are in `game.ts` (chat, stock) and `meetup.ts` (slots, driving, the door scene).
+- At bedtime (`nextDay()`), a chat you have made a move in stays open and loses `OVERNIGHT.patience`; one you
+  never answered goes cold. Opening a seller's chat is not a move.
 - A haggle ends `agreed`, not `deal`: cash and stock only move at the meetup. Tests and the bot use
   `closeNow()` to skip it. Town numbers are in `src/content/town.ts`, in-person lines in
   `src/content/lines/meetup.ts`. Item maths (worth, what you can see, space, interest) is in `src/sim/stock.ts`; its numbers
