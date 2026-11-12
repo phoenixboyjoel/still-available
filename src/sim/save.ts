@@ -6,7 +6,7 @@ import type { GameState } from './types.ts';
  * same dice it would have had. Where the text is kept is the caller's business.
  */
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export function serialise(state: GameState): string {
   return JSON.stringify({ version: SAVE_VERSION, state: { ...state, rng: state.rng.getState() } });
