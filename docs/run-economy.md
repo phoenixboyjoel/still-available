@@ -429,3 +429,22 @@ tried pawning midweek to free a shelf, and the bots never do.
   knowing bot that distrusts the Shark's listings and trusts Gran's (no change at any setting). Knowing the
   people is worth about ten points of win rate and 0.2 weeks, whatever is done to the replies. What limits
   a run is the clock, and nothing a veteran knows saves time.
+
+## Knowing someone saves time (2026-11-12)
+
+The reply a person loves, used as one of your first two moves in a chat and before you have set them
+off, adds 0.5 to the ground they give (`SOFT.opener`, on top of the usual 0.4): one reply does the work of
+three. The first version only counted the very first move, and it did nothing for the gap: FIRM and SPLIT
+cannot be a first move, and 13 of the 48 love one of those.
+
+The critic now prints how often each bot manages it: the careful first-timer in 7% of chats it haggles in,
+the one that knows the game in 25%; the first-timer sets someone off in 10% of chats, the other in 1%.
+
+With both bots winning more, rent went to 160, 300, 800, 1500. Over 600 runs the bot that knows the game
+wins 34.0% and the first-timer 23.2% (it was 31.4% and 21.6%). The critic's 300: 39% against 25%, and 2.9
+weeks paid against 2.6. That is 0.3 weeks; the bar for OK is 0.36, so SKILL SHOWS is still SHITE, by less.
+The gain is small and partly inside the noise of these run counts. Week one is paid 97.5% of the time.
+Kits (300 runs): Box of Junk 33%, Dad's Garage 28%, Crate Digger 28%, Smooth Talker 36%, Deep Pockets 31%.
+
+The knowing bot only lands the opener in a quarter of its chats. The rest are scammers, passers-by, deals
+taken at the first price, and loved replies it cannot afford to make (an offer above what it will pay).

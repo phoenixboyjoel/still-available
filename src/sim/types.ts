@@ -308,6 +308,8 @@ export interface Thread {
   /** You set off what they hate, or hit what they love, in this chat. It is how you learn it. */
   sawHot?: boolean;
   sawSoft?: boolean;
+  /** Haggling moves you have made in this chat. Missing means none. */
+  moves?: number;
   itemId: string;
   /** Set when the player is selling: which owned item this is about. */
   stockUid: number | null;

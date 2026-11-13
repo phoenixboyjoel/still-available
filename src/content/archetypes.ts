@@ -61,7 +61,13 @@ export const COMBOS: Combo[] = [
 export const OVERNIGHT = { patience: 1 };
 
 export const HOT = { mood: -1, patience: -1, real: -15, concedeMul: 0 };
-export const SOFT = { mood: 1, patience: 0, real: 10, concedeAdd: 0.4 };
+/**
+ * `opener` is added on top when the loved reply is one of your first `openerMoves` moves in the chat and you have
+ * not set them off first: you plainly know them, and they come most of the way at once. (Some loved replies, FIRM
+ * and SPLIT, cannot be a first move at all.) It is how knowing the cast saves time. `OPENER_NOTE` is DRAFT - Joel edits.
+ */
+export const SOFT = { mood: 1, patience: 0, real: 10, concedeAdd: 0.4, opener: 0.5, openerMoves: 2 };
+export const OPENER_NOTE = 'You led with what they like. It landed.';
 
 /** Real One earned per answer rarity. Krillion rule: every right answer scores, deep cuts score more. */
 export const RARITY_REAL = { common: 5, uncommon: 12, rare: 22, superRare: 40, wrong: -12, insult: -20 } as const;

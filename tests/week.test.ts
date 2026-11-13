@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OVERNIGHT } from '../src/content/archetypes.ts';
+import { OPENER_NOTE, OVERNIGHT } from '../src/content/archetypes.ts';
 import { TRUNK_SPACE } from '../src/content/flipping.ts';
 import { RELICS, RELIC_VALUES } from '../src/content/relics.ts';
 import { PAWN, RELIC_OFFER, RELIC_SLOTS, RENT, START_CASH } from '../src/content/run.ts';
@@ -322,5 +322,32 @@ describe('the pawn shop', () => {
     expect(endDay(state)).toBe(true);
     expect(state.phase).not.toBe('evicted');
     expect(state.weeksPaid).toBe(1);
+  });
+});
+
+describe('knowing someone', () => {
+  const noted = (t: { log: { from: string; text: string }[] }): boolean => t.log.some((m) => m.from === 'system' && m.text === OPENER_NOTE);
+  const buyer = (seed: string) => {
+    const state = newGame(seed);
+    const t = spawn(state, 'lowballer', 'drill');
+    while (t.pending) act(state, t.id, optionsFor(state, t).find((o) => o.enabled)!.key);
+    t.person.soft.tactic = 'flatter';
+    t.person.hot.tactic = 'sob';
+    return { state, t };
+  };
+
+  it('leading with the reply they love brings them most of the way at once', () => {
+    const { state, t } = buyer('K1');
+    const gap = Math.abs(t.person.limit - t.person.price);
+    expect(act(state, t.id, 'flatter')).toBe(true);
+    expect(noted(t)).toBe(true);
+    expect(Math.abs(t.person.limit - t.person.price)).toBeLessThan(gap * 0.5);
+  });
+
+  it('is lost once you have set them off', () => {
+    const { state, t } = buyer('K1');
+    t.person.patience = 9;
+    expect(act(state, t.id, 'sob')).toBe(true);
+    if (t.outcome === 'open') { act(state, t.id, 'flatter'); expect(noted(t)).toBe(false); }
   });
 });

@@ -3,7 +3,7 @@
 Engine: Vite + TypeScript + three.js (no other runtime libraries) - Repo: `C:\PFS\projects\still-available` - Vault note: TODO(joel): no project code or vault note assigned yet
 
 Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. The run: `docs/run-economy.md`. It was eight weeks; since 2026-11-11 it is four weeks
-of 8:00 to 16:00 days in half-hour ticks ("The short run", "Fewer wasted chats" and "The pawn shop" there), about 53 deals and 90 minutes a win by the critic's estimate. First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
+of 8:00 to 16:00 days in half-hour ticks ("The short run", "Fewer wasted chats" and "The pawn shop" there), about 53 deals and 93 minutes a win by the critic's estimate. First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
 flicker, the cash tick-up and portrait reactions). Nothing here has been hand-played or tuned by ear yet.
 
 ## Run
@@ -17,7 +17,7 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   Rerun it after changing any number in `src/content`; `npm run sim -- 200` is quicker.
 - `npm run sim -- full` — 300 whole runs each for two bots, a careful first-timer and one that knows the game,
   with a table week by week. A line starting `STALLED` means a bot found nothing that moved the clock: a bug.
-  On 2026-11-12, 500 runs: the knows-the-game bot wins 31.4% and the first-timer 21.6%. `try=160,300,720,1400`
+  On 2026-11-12, 500 runs: the knows-the-game bot wins 34.0% and the first-timer 23.2% (600 runs). `try=160,300,800,1500`
   on the end plays any sim mode against another rent curve without writing it.
 - `npm run sim -- rent 0.87` — suggests a rent curve: each week set so that share of the knows-the-game runs
   still alive can pay. It prints the line for `src/content/run.ts` and writes nothing.
@@ -30,9 +30,9 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
 - `npm run sim -- review` — the critic (`tools/critic.ts`): four bots (first-timer, knows the game, replies at random,
   builds at random) play 200 whole runs each; it estimates minutes per run and marks each measure GOOD, OK or SHITE.
   The seconds-per-action table (`HUMAN`) and the bars (`BAR`) are judgments, at the top of that file. On 2026-11-12:
-  two marks are SHITE: skill (knowing the game adds 0.2 weeks paid, though it wins 37% against 27%) and FAIR END
-  (56% of evictions hold stock worth more than the shortfall, down from 90% before the pawn shop). Close rent
-  nights are OK at 30%, counting those only paid by pawning. Run length is OK at about 90 minutes a win.
+  two marks are SHITE: skill (knowing the game adds 0.3 weeks paid and wins 39% against 25%; the bar is 0.36) and
+  FAIR END (55% of evictions hold stock worth more than the shortfall, 90% before the pawn shop). Close rent
+  nights are OK at 30%, counting those only paid by pawning. Run length is OK at about 93 minutes a win.
   It also marks flow: time between deals, dud days, days cut short or trailing off, and what kept chats come to.
 - `npm run sim -- kits` — the knows-the-game bot plays every starting kit and prints how each fares.
 
@@ -65,6 +65,9 @@ reloads it and wipes the run.
   plumbing; commands are in `game.ts` (chat, stock) and `meetup.ts` (slots, driving, the door scene).
 - At bedtime (`nextDay()`), a chat you have made a move in stays open and loses `OVERNIGHT.patience`; one you
   never answered goes cold. Opening a seller's chat is not a move.
+- The reply someone loves, used in your first `SOFT.openerMoves` moves before anything has set them off, brings
+  them most of the way at once (`SOFT.opener`, in `step()`). It is how knowing the cast saves time; do not hand it
+  out for a loved reply landed late.
 - A haggle ends `agreed`, not `deal`: cash and stock only move at the meetup. Tests and the bot use
   `closeNow()` to skip it. Town numbers are in `src/content/town.ts`, in-person lines in
   `src/content/lines/meetup.ts`. Item maths (worth, what you can see, space, interest) is in `src/sim/stock.ts`; its numbers

@@ -1,4 +1,4 @@
-import { ARCHETYPES, COMBOS, HOT, KIN, RARITY_LABEL, RARITY_LEVEL, RARITY_REAL, SOFT, reactionFor } from '../content/archetypes.ts';
+import { ARCHETYPES, COMBOS, HOT, KIN, OPENER_NOTE, RARITY_LABEL, RARITY_LEVEL, RARITY_REAL, SOFT, reactionFor } from '../content/archetypes.ts';
 import { CHARM_RESPECT, FLAW_FLOOR_CUT } from '../content/flipping.ts';
 import { ITEMS } from '../content/items.ts';
 import { PLAYER_LINES, TACTIC_LABELS, TANGENT_REPLIES } from '../content/lines/player.ts';
@@ -304,6 +304,10 @@ export function step(thread: Thread, opt: TacticOption, rng: PRNG, ctx: HaggleCo
   const combo = COMBOS.find((c) => c.prev === thread.lastTactic && c.next === react) ?? null;
   // Saying the same thing twice in a row wears thin: it costs more and moves them less.
   const repeat = thread.lastTactic === react;
+  // Reaching for the reply they love straight away, with no misstep first: you know this person.
+  const opener = soft && !thread.sawHot && (thread.moves ?? 0) < SOFT.openerMoves && !thread.used.includes('opener');
+  if (opener) thread.used.push('opener');
+  thread.moves = (thread.moves ?? 0) + 1;
 
   p.mood = clamp(p.mood + r.mood + (hot ? HOT.mood : 0) + (soft ? SOFT.mood : 0) + (combo?.mood ?? 0), -3, 3);
   p.patience += r.patience - (repeat ? 1 : 0) + (hot ? HOT.patience : 0) + (soft ? SOFT.patience : 0);
@@ -321,7 +325,7 @@ export function step(thread: Thread, opt: TacticOption, rng: PRNG, ctx: HaggleCo
 
   const limit = effectiveLimit(p);
   let concede = r.concede * (repeat ? 0.5 : 1) * (combo?.concedeMul ?? 1) * (1 + 0.15 * p.mood) * rng.range(0.85, 1.15);
-  if (soft) concede += SOFT.concedeAdd;
+  if (soft) concede += SOFT.concedeAdd + (opener ? SOFT.opener : 0);
   if (hot) concede *= HOT.concedeMul;
   concede *= ctx.concede;
   const before = p.price;
@@ -338,6 +342,7 @@ export function step(thread: Thread, opt: TacticOption, rng: PRNG, ctx: HaggleCo
   const bucket: LineBucket = hot ? 'hot' : soft ? 'soft' : r.mood < 0 ? 'bad' : moved ? 'counter' : r.mood > 0 ? 'warm' : 'neutral';
   said.push({ from: 'them', text: theirLine(thread, bucket, rng, opt.offer) });
   if (combo) said.push({ from: 'system', text: combo.note, tone: combo.concedeMul >= 1 ? 'good' : 'bad' });
+  if (opener && moved) said.push({ from: 'system', text: OPENER_NOTE, tone: 'good' });
 
   // Their own play, if they have one for this moment.
   const pushed = react === 'lowball' || react === 'firm' || react === 'flaw';

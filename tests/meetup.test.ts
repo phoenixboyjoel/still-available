@@ -337,7 +337,9 @@ suite('time pressure', () => {
     expect(t.person.patience).toBe(patience - 1);
     expect(t.log.length).toBe(said + 1);
     expect(t.log[t.log.length - 1].from).toBe('them');
-    // Answering resets their clock. FAIR, because some of the cast cannot stand a STALL.
+    // Answering resets their clock. FAIR, because some of the cast cannot stand a STALL; and not a reply
+    // this one loves, which would settle it on the spot.
+    t.person.soft.tactic = 'sob';
     act(state, t.id, 'fair');
     t.person.patience = Math.min(t.person.patience, 1);
     if (t.outcome === 'open') expect(t.replyBy).toBeGreaterThan(state.tick);
