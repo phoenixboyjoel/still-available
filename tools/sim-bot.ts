@@ -330,8 +330,9 @@ interface Result {
   won: boolean;
   /** Days the bot could find nothing that moved the clock. Anything but zero is a bug, in it or the game. */
   stalls: number;
-  /** Rent nights it only paid by pawning. */
+  /** Rent nights it only paid by pawning, and which weeks (0 is the first). */
   pawned: number;
+  saved: number[];
 }
 
 /** One run, for `weeks` weeks or until the landlord ends it. */
@@ -340,7 +341,7 @@ function playRun(seed: string, policy: Policy, weeks: number, kit?: string, watc
   DICE = [...seed].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
   const state = newGame(seed, kit);
   const tally: Tally = { dives: 0, rescued: 0, upgrades: 0 };
-  const out: Result = { cash: [], weeks: 0, stake: [], sales: [], bought: 0, sold: 0, blocked: [], dives: 0, rescued: 0, rep: 0, stock: 0, upgrades: 0, won: false, stalls: 0, pawned: 0 };
+  const out: Result = { cash: [], weeks: 0, stake: [], sales: [], bought: 0, sold: 0, blocked: [], dives: 0, rescued: 0, rep: 0, stock: 0, upgrades: 0, won: false, stalls: 0, pawned: 0, saved: [] };
   let soldBefore = 0;
   for (let day = 0; day < weeks * 7; day++) {
     // Yesterday's unsold stock gets cheaper.
@@ -357,7 +358,7 @@ function playRun(seed: string, policy: Policy, weeks: number, kit?: string, watc
     out.cash.push(state.cash);
     watch?.night(state);
     const sunday = day % 7 === 6;
-    if (sunday && scrape(state)) out.pawned += 1;
+    if (sunday && scrape(state)) { out.pawned += 1; out.saved.push(Math.floor(day / 7)); }
     if (sunday) {
       const sold = state.totals.sold + state.ledger.sold;
       out.sales.push(sold - soldBefore);

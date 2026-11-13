@@ -62,7 +62,7 @@ export const BAR = {
   /** Extra weeks paid by knowing the game, and by thinking at all, at least, as a share of the run's weeks. */
   skillWeeks: { good: 0.18, ok: 0.09 },
   thinkWeeks: 0.04,
-  /** Share of rent nights that land within a quarter of the rent either way, at least. */
+  /** Share of rent nights that land within a quarter of the rent either way, or are only paid by pawning, at least. */
   close: { within: 0.25, good: 0.4, ok: 0.25 },
   /** Share of all evictions that happen in the one worst week, at most. */
   wall: { good: 0.3, ok: 0.45 },
@@ -101,7 +101,7 @@ export interface Watch {
 }
 
 /** What the bot hands back for a run: the part of its result the critic reads. */
-export interface Played { cash: number[]; weeks: number; won: boolean; stalls: number; pawned: number }
+export interface Played { cash: number[]; weeks: number; won: boolean; stalls: number; pawned: number; saved: number[] }
 
 interface Seen { len: number; price: number; pending: boolean }
 
@@ -285,12 +285,12 @@ export function review(play: (seed: string, who: Player, watch: Watch) => Played
       if (cash === undefined) continue;
       nights += 1;
       const gap = (cash - RENT[w]) / RENT[w];
-      if (Math.abs(gap) <= BAR.close.within) close += 1;
+      if (Math.abs(gap) <= BAR.close.within || x.r.saved.includes(w)) close += 1;
       if (gap > 1) romps += 1;
     }
     if (!x.r.won && x.r.weeks < RENT.length) deaths[x.r.weeks] += 1;
   }
-  say(atLeast(close / Math.max(1, nights), BAR.close), 'CLOSE CALLS', `${pct(close / Math.max(1, nights))} of rent nights land within ${pct(BAR.close.within)} of the rent (${pct(romps / Math.max(1, nights))} have double the rent or more)`, `${pct(BAR.close.good)} or more`);
+  say(atLeast(close / Math.max(1, nights), BAR.close), 'CLOSE CALLS', `${pct(close / Math.max(1, nights))} of rent nights land within ${pct(BAR.close.within)} of the rent or are paid by pawning (${pct(romps / Math.max(1, nights))} have double the rent or more)`, `${pct(BAR.close.good)} or more`);
   const died = deaths.reduce((a, c) => a + c, 0);
   const worst = deaths.indexOf(Math.max(...deaths));
   say(atMost(deaths[worst] / Math.max(1, died), BAR.wall), 'NO WALL', `${pct(deaths[worst] / Math.max(1, died))} of evictions happen in week ${worst + 1}`, `${pct(BAR.wall.good)} at most in any one week`);

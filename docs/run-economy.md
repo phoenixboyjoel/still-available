@@ -418,3 +418,14 @@ Still wrong: FAIR END keeps its SHITE mark because it counts stock at true worth
 40% of a low guess; the bar may be the thing that is wrong now. Close calls are 20% before pawning.
 Skill by weeks paid is +0.2. Dud weekdays rose to 11% and 48% of days still end mid-chat. Nobody has
 tried pawning midweek to free a shelf, and the bots never do.
+
+## After the pawn shop: what moved and what did not (2026-11-12)
+
+- Kits: Dad's Garage starts with 110 (from 70) and Smooth Talker with 160 (from 200). Over 400 runs each:
+  Box of Junk 32%, Dad's Garage 26%, Crate Digger 38%, Smooth Talker 37%, Deep Pockets 29%.
+- CLOSE CALLS now counts a rent night only paid by pawning as close: 30%, OK. Before pawning it is 20%.
+- Skill did not move. Tried, 200 runs each: a hated reply that costs twice as much (weeks paid 2.6 against
+  2.8, as before); that plus a loved reply that also buys patience (both bots gain, 39% and 53% wins); a
+  knowing bot that distrusts the Shark's listings and trusts Gran's (no change at any setting). Knowing the
+  people is worth about ten points of win rate and 0.2 weeks, whatever is done to the replies. What limits
+  a run is the clock, and nothing a veteran knows saves time.

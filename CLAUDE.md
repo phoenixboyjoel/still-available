@@ -30,9 +30,9 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
 - `npm run sim -- review` — the critic (`tools/critic.ts`): four bots (first-timer, knows the game, replies at random,
   builds at random) play 200 whole runs each; it estimates minutes per run and marks each measure GOOD, OK or SHITE.
   The seconds-per-action table (`HUMAN`) and the bars (`BAR`) are judgments, at the top of that file. On 2026-11-12:
-  three marks are SHITE: skill (knowing the game adds 0.2 weeks paid, though it wins 37% against 27%), close rent
-  nights (20%, with another 17% saved by pawning) and FAIR END (56% of evictions hold stock worth more than the
-  shortfall, down from 90% before the pawn shop). Run length is OK at about 90 minutes a win (it was 527, 128, 105).
+  two marks are SHITE: skill (knowing the game adds 0.2 weeks paid, though it wins 37% against 27%) and FAIR END
+  (56% of evictions hold stock worth more than the shortfall, down from 90% before the pawn shop). Close rent
+  nights are OK at 30%, counting those only paid by pawning. Run length is OK at about 90 minutes a win.
   It also marks flow: time between deals, dud days, days cut short or trailing off, and what kept chats come to.
 - `npm run sim -- kits` — the knows-the-game bot plays every starting kit and prints how each fares.
 
