@@ -375,3 +375,21 @@ Still wrong by the critic's bars:
 - A win is 105 minutes against a bar of 75. One exchange in chat is about one tick and about ten seconds,
   so the only lever left is fewer ticks.
 - Upgrades still do not pay back, and the knowing bot's relic order is still the eight-week one.
+
+## Flow, by the critic (2026-11-12)
+
+Six more marks in `npm run sim -- review`, 300 runs each. The bars are judgments (`BAR` in `tools/critic.ts`).
+
+- PAYOFFS, good: a deal closes every 1.5 minutes of play; the longest wait in a run is about 4.5.
+- DUD DAYS, good: 6% of weekdays close nothing; a weekday closes 2.1 deals, Saturday 1.9, Sunday 1.8.
+- TRAILS OFF, good: no day ends on two hours of nothing. The bot waits through 2% of the clock, all of it
+  in the last third of the day.
+- CUT SHORT, ok: 49% of days end with someone still waiting on a reply (0.8 chats a night). The day is full
+  to the bell; it does not sag, and it may feel rushed.
+- OVERNIGHT, good: 0.4 chats are kept a night and 52% of them end in a deal, better than chats as a whole
+  (39%). The rule earns its place but is rare: about one night in three has a chat to carry.
+- FAIR END, shite: 90% of evictions come with unsold stock worth more than the shortfall, at the middle 4.4
+  times the shortfall. 35% of evictions are short by a quarter of the rent or less. The stock is counted at
+  what it is truly worth, not what could be had for it by Sunday night.
+
+With three marks SHITE the headline reads THIS IS SHITE again. Nothing got worse: the third is new.

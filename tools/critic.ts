@@ -9,6 +9,7 @@
  *
  * Every number in HUMAN and BAR is a judgment, not a measurement. Change them and the verdicts move.
  */
+import { OVERNIGHT } from '../src/content/archetypes.ts';
 import { COMBOS } from '../src/content/combos.ts';
 import { ITEMS } from '../src/content/items.ts';
 import { REGULARS } from '../src/content/regulars.ts';
@@ -16,6 +17,7 @@ import { RELICS } from '../src/content/relics.ts';
 import { RENT } from '../src/content/run.ts';
 import { UPGRADES } from '../src/content/upgrades.ts';
 import { activeCombos } from '../src/sim/relics.ts';
+import { worth } from '../src/sim/stock.ts';
 import { TICKS_PER_DAY } from '../src/sim/types.ts';
 import type { GameState, Outcome } from '../src/sim/types.ts';
 
@@ -76,6 +78,18 @@ export const BAR = {
   unused: { good: 0, ok: 3 },
   /** Share of first weeks where at least one chat goes wrong, at least. */
   wrong: { good: 0.6, ok: 0.3 },
+  /** Flow. The longest stretch of a run with no deal closing, in minutes of play, at most. */
+  drought: { good: 5, ok: 8 },
+  /** Share of weekdays on which nothing is bought or sold, at most. */
+  dud: { good: 0.1, ok: 0.25 },
+  /** Share of days that end with somebody still waiting on your reply, at most. */
+  cutShort: { good: 0.3, ok: 0.5 },
+  /** Share of days whose last `tail` ticks are all waiting, at most. */
+  trailsOff: { tail: 4, good: 0.15, ok: 0.3 },
+  /** Share of chats kept overnight that end in a deal, at least. */
+  carried: { good: 0.4, ok: 0.25 },
+  /** Share of evictions where the unsold stock was worth more than the shortfall, at most. */
+  robbed: { good: 0.25, ok: 0.5 },
 };
 
 /** What the bot calls while it plays. */
@@ -112,6 +126,18 @@ export class Recorder implements Watch {
   spent = { reading: 0, choosing: 0, typing: 0, clicking: 0, waiting: 0 };
   /** Seconds and replies spent in each chat, by thread id. */
   chat = new Map<number, { secs: number; replies: number }>();
+  /** Flow: when each deal closed (seconds of play), and what each day and each Sunday looked like. */
+  payoffs: number[] = [];
+  days: { weekday: boolean; deals: number; hanging: number; tail: number }[] = [];
+  sundays: { cash: number; rent: number; stock: number }[] = [];
+  carried = new Set<number>();
+  nights = 0;
+  /** Ticks of the clock, and ticks spent waiting, by time of day. */
+  clockBy: number[] = Array.from({ length: TICKS_PER_DAY }, () => 0);
+  waitBy: number[] = Array.from({ length: TICKS_PER_DAY }, () => 0);
+  private deals = 0;
+  private dealsAtDawn = 0;
+  private tail = 0;
   private seen = new Map<number, Seen>();
   private clock = 0;
   private zone = '';
@@ -157,6 +183,15 @@ export class Recorder implements Watch {
     }
     this.busy = busy;
     this.zone = state.zone;
+    if (moved <= TICKS_PER_DAY) for (let k = 0; k < moved; k++) {
+      const at = Math.min(TICKS_PER_DAY - 1, Math.max(0, state.tick - 1 - k));
+      this.clockBy[at] += 1;
+      if (!acted) this.waitBy[at] += 1;
+    }
+    this.tail = acted ? 0 : this.tail + moved;
+    const deals = state.totals.sold + state.ledger.sold + state.totals.bought + state.ledger.bought;
+    if (deals > this.deals) this.payoffs.push(Object.values(this.spent).reduce((a, c) => a + c, 0));
+    this.deals = deals;
     this.seconds[week] += Object.values(this.spent).reduce((a, c) => a + c, 0) - before;
   }
 
@@ -165,6 +200,13 @@ export class Recorder implements Watch {
     this.seconds[week] += HUMAN.morning + HUMAN.night;
     this.spent.reading += HUMAN.morning + HUMAN.night;
     for (const o of state.inventory) this.items.add(o.itemId);
+    const open = state.threads.filter((t) => t.outcome === 'open');
+    this.days.push({ weekday: state.day % 7 < 5, deals: this.deals - this.dealsAtDawn, hanging: open.filter((t) => t.log[t.log.length - 1]?.from !== 'you').length, tail: this.tail });
+    this.dealsAtDawn = this.deals;
+    this.tail = 0;
+    this.nights += 1;
+    for (const t of open) if (t.lastTactic !== null && t.person.patience > OVERNIGHT.patience) this.carried.add(t.id);
+    if (state.day % 7 === 6) this.sundays.push({ cash: state.cash, rent: state.rent, stock: state.inventory.reduce((n, o) => n + worth(o), 0) });
     for (const t of state.threads) {
       if (t.person.regular) { this.people.add(t.person.regular); if (state.day < 7) this.early.add(t.person.regular); }
       if (t.outcome === 'deal') this.items.add(t.itemId);
@@ -285,6 +327,44 @@ export function review(play: (seed: string, who: Player, watch: Watch) => Played
   const wrong = first.filter((x) => x.log.wrongWeekOne > 0).length / runs;
   say(atLeast(wrong, BAR.wrong), 'IT GOES WRONG', `${pct(wrong)} of first weeks have a chat that ends badly (ghosted, blocked, scammed or stood up)`, `${pct(BAR.wrong.good)} or more`);
 
+  // --- Flow: does a day move, and does a run end fairly.
+  const droughts: number[] = [], gaps: number[] = [];
+  for (const x of knows) {
+    let last = 0, worstGap = 0;
+    for (const p of x.log.payoffs) { gaps.push((p - last) / 60); worstGap = Math.max(worstGap, (p - last) / 60); last = p; }
+    if (x.log.payoffs.length) droughts.push(worstGap);
+  }
+  const drought = median(droughts);
+  say(atMost(drought, BAR.drought), 'PAYOFFS', `a deal closes every ${median(gaps).toFixed(1)} minutes of play; the longest wait in a run is about ${drought.toFixed(1)}`, `${BAR.drought.good} minutes at most without one`);
+
+  const kdays = knows.flatMap((x) => x.log.days);
+  const week = kdays.filter((d) => d.weekday);
+  const dud = week.filter((d) => d.deals === 0).length / Math.max(1, week.length);
+  say(atMost(dud, BAR.dud), 'DUD DAYS', `${pct(dud)} of weekdays close no deal at all; a weekday closes ${mean(week.map((d) => d.deals)).toFixed(1)}`, `${pct(BAR.dud.good)} at most`);
+
+  const cut = kdays.filter((d) => d.hanging > 0).length / Math.max(1, kdays.length);
+  say(atMost(cut, BAR.cutShort), 'CUT SHORT', `${pct(cut)} of days end with someone still waiting on a reply (${mean(kdays.map((d) => d.hanging)).toFixed(1)} chats a night)`, `${pct(BAR.cutShort.good)} at most`);
+  const trail = kdays.filter((d) => d.tail >= BAR.trailsOff.tail).length / Math.max(1, kdays.length);
+  say(atMost(trail, BAR.trailsOff), 'TRAILS OFF', `${pct(trail)} of days end on ${BAR.trailsOff.tail} or more ticks of nothing to do`, `${pct(BAR.trailsOff.good)} at most`);
+
+  let kept = 0, keptDeal = 0, keptNights = 0;
+  for (const x of knows) { keptNights += x.log.nights; for (const id of x.log.carried) { kept += 1; if (x.log.outcomes.get(id) === 'deal') keptDeal += 1; } }
+  say(atLeast(keptDeal / Math.max(1, kept), BAR.carried), 'OVERNIGHT', `${(kept / Math.max(1, keptNights)).toFixed(1)} chats are kept each night and ${pct(keptDeal / Math.max(1, kept))} of them end in a deal`, `${pct(BAR.carried.good)} or more`);
+
+  let evicted = 0, near = 0, robbed = 0;
+  const short: number[] = [], cover: number[] = [];
+  for (const x of [...knows, ...first]) {
+    if (x.r.won) continue;
+    const s = x.log.sundays[x.r.weeks];
+    if (!s || s.cash >= s.rent) continue;
+    evicted += 1;
+    short.push((s.rent - s.cash) / s.rent);
+    if (s.rent - s.cash <= s.rent * BAR.close.within) near += 1;
+    if (s.stock > s.rent - s.cash) robbed += 1;
+    cover.push(s.stock / (s.rent - s.cash));
+  }
+  say(atMost(robbed / Math.max(1, evicted), BAR.robbed), 'FAIR END', `${pct(robbed / Math.max(1, evicted))} of evictions come with unsold stock worth more than the shortfall; ${pct(near / Math.max(1, evicted))} are short by ${pct(BAR.close.within)} of the rent or less (a middling one by ${pct(median(short))}, with stock worth ${median(cover).toFixed(1)}x the shortfall)`, `${pct(BAR.robbed.good)} at most with the goods to cover it`);
+
   const stalls = everyone.reduce((n, x) => n + x.r.stalls, 0);
   if (stalls > 0) say('SHITE', 'BUG', `a bot found nothing that moved the clock ${stalls} times`, 'never');
 
@@ -301,6 +381,14 @@ export function review(play: (seed: string, who: Player, watch: Watch) => Played
   console.log(`  where it goes: ${Object.entries(spent).map(([k, v]) => `${k} ${pct(v / whole)}`).join(', ')}`);
   console.log(`  a run is ${RENT.length * 7 * TICKS_PER_DAY} ticks of game clock, so a ${BAR.runMinutes.good[1]}-minute win would need ${((BAR.runMinutes.good[1] * 60) / (RENT.length * 7 * TICKS_PER_DAY)).toFixed(1)} seconds a tick; this estimate is ${((winMin * 60) / (RENT.length * 7 * TICKS_PER_DAY)).toFixed(1)}`);
   console.log(`  things done per minute: ${(knows.reduce((n, x) => n + x.log.actions, 0) / Math.max(1, knows.reduce((n, x) => n + x.log.minutes(), 0))).toFixed(1)}`);
+
+  const clockBy = Array.from({ length: TICKS_PER_DAY }, (_, i) => knows.reduce((n, x) => n + x.log.clockBy[i], 0));
+  const waitBy = Array.from({ length: TICKS_PER_DAY }, (_, i) => knows.reduce((n, x) => n + x.log.waitBy[i], 0));
+  const third = Math.ceil(TICKS_PER_DAY / 3);
+  const part = (from: number): string => pct(waitBy.slice(from, from + third).reduce((a, c) => a + c, 0) / Math.max(1, clockBy.slice(from, from + third).reduce((a, c) => a + c, 0)));
+  console.log(`\nTHE DAY (knows the game): share of the clock spent waiting: first third ${part(0)}, middle ${part(third)}, last ${part(third * 2)}`);
+  const perDay = [0, 1, 2, 3, 4, 5, 6].map((d) => mean(knows.flatMap((x) => x.log.days.filter((_, i) => i % 7 === d).map((y) => y.deals))));
+  console.log(`  deals closed by day of the week: ${perDay.map((n, d) => `${'MTWTFSS'[d]} ${n.toFixed(1)}`).join('  ')}`);
 
   console.log('\nREPLIES (picked at random; ground won per use as a share of the asking price). No mark: FLATTER, STALL and the like set up the next reply.');
   const rows: Record<string, { uses: number; gain: number; lost: number }> = {};

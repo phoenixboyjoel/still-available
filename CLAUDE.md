@@ -32,6 +32,8 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   The seconds-per-action table (`HUMAN`) and the bars (`BAR`) are judgments, at the top of that file. On 2026-11-12:
   two marks are SHITE: skill (knowing the game adds 0.1 weeks paid, though it wins 32% against 26%) and close rent
   nights (17%). Run length is OK at about 105 minutes a win (it was 527, then 128).
+  It also marks flow: time between deals, dud days, days cut short or trailing off, what kept chats come to, and
+  whether an eviction came with the goods to cover it (FAIR END, SHITE at 90%).
 - `npm run sim -- kits` — the knows-the-game bot plays every starting kit and prints how each fares.
 
 ## After every change
