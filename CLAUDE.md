@@ -20,7 +20,7 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   On 2026-11-12, 500 runs: the knows-the-game bot wins 34.3% and the first-timer 26.2% (600 runs). `try=160,300,780,1575`
   on the end plays any sim mode against another rent curve without writing it.
 - `npm run sim -- rent 0.87` — suggests a rent curve: each week set so that share of the knows-the-game runs
-  still alive can pay. It prints the line for `src/content/run.ts` and writes nothing.
+  still alive can pay, pawning everything if they must. It prints the line for `src/content/run.ts` and writes nothing.
 - With no `?seed=` the game opens on the title: pick one of three save files, then that file's menu (CONTINUE,
   NEW RUN, TUTORIAL, COLLECTION), then for a new run the kit and seed. Each file has its own run in progress and
   its own collection log. A run saves each morning, and when you leave by the X on the browser bar (or Escape),

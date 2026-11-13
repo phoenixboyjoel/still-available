@@ -320,6 +320,8 @@ interface Tally { dives: number; rescued: number; upgrades: number }
 interface Result {
   /** Cash on each night, before any rent. */
   cash: number[];
+  /** The same nights, with what the pawn shop would give for everything on top: the most rent it could pay. */
+  means: number[];
   /** Weeks of rent paid. */
   weeks: number;
   /** Cash left on Monday morning after each rent paid. */
@@ -341,7 +343,7 @@ function playRun(seed: string, policy: Policy, weeks: number, kit?: string, watc
   DICE = [...seed].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
   const state = newGame(seed, kit);
   const tally: Tally = { dives: 0, rescued: 0, upgrades: 0 };
-  const out: Result = { cash: [], weeks: 0, stake: [], sales: [], bought: 0, sold: 0, blocked: [], dives: 0, rescued: 0, rep: 0, stock: 0, upgrades: 0, won: false, stalls: 0, pawned: 0, saved: [] };
+  const out: Result = { cash: [], means: [], weeks: 0, stake: [], sales: [], bought: 0, sold: 0, blocked: [], dives: 0, rescued: 0, rep: 0, stock: 0, upgrades: 0, won: false, stalls: 0, pawned: 0, saved: [] };
   let soldBefore = 0;
   for (let day = 0; day < weeks * 7; day++) {
     // Yesterday's unsold stock gets cheaper.
@@ -356,6 +358,7 @@ function playRun(seed: string, policy: Policy, weeks: number, kit?: string, watc
     while (state.dive && guard++ < 800) { playDive(state, tally); watch?.step(state, true); }
     if (state.tick < TICKS_PER_DAY) { out.stalls += 1; wait(state, TICKS_PER_DAY - state.tick); watch?.step(state, false); }
     out.cash.push(state.cash);
+    out.means.push(state.cash + state.inventory.reduce((n, o) => n + pawnPrice(state, o), 0));
     watch?.night(state);
     const sunday = day % 7 === 6;
     if (sunday && scrape(state)) { out.pawned += 1; out.saved.push(Math.floor(day / 7)); }
@@ -412,7 +415,8 @@ function reportWeekOne(runs: number): void {
 /**
  * A rent curve from the bot's own purse. Week by week: play the knows-the-game bot up to that
  * Sunday with the rents already chosen, and set the rent where `target` of the runs still alive
- * can pay it. Done twice a week, because the rent a bot is facing changes how it spends.
+ * can pay it, pawning everything if they must. It read cash alone until 2026-11-13, which the pawn
+ * shop had made far too low. Done twice a week, because the rent a bot is facing changes how it spends.
  */
 function suggestRent(runs: number, target: number): void {
   const round = (v: number): number => Math.max(50, Math.round(v / 50) * 50);
@@ -427,7 +431,7 @@ function suggestRent(runs: number, target: number): void {
       const cash: number[] = [];
       for (let i = 0; i < runs; i++) {
         const r = playRun(`TUNE-${i}`, SHARP, w + 1);
-        if (r.sales.length > w) cash.push(r.cash[w * 7 + 6]);
+        if (r.sales.length > w) cash.push(r.means[w * 7 + 6]);
       }
       cash.sort((a, b) => a - b);
       if (cash.length === 0) break;
@@ -436,7 +440,7 @@ function suggestRent(runs: number, target: number): void {
       rent = round(cash[Math.floor((cash.length - 1) * (1 - target))]);
     }
     curve.push(rent);
-    console.log(`week ${w + 1}: ${alive} of ${runs} runs alive, median Sunday cash $${middle}, rent $${rent} (${share(rent, middle)} of the median)`);
+    console.log(`week ${w + 1}: ${alive} of ${runs} runs alive, median Sunday cash and pawn $${middle}, rent $${rent} (${share(rent, middle)} of the median)`);
   }
   for (let i = 0; i < RENT.length; i++) RENT[i] = original[i];
   console.log(`\nexport const RENT = [${curve.join(', ')}];`);
