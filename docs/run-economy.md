@@ -467,3 +467,34 @@ of evictions fall in week four (bar 45%). Another set of seeds could put either 
 Kits (300 runs): Box of Junk 34%, Dad's Garage 29%, Crate Digger 29%, Smooth Talker 39%, Deep Pockets 29%.
 
 Week one is no longer a test: 99% pay it. It was meant to be about nine in ten.
+
+## Three rent shapes, none kept (2026-11-13)
+
+Rent stays 160, 300, 780, 1575. Three other shapes were played; each buys one thing and pays with another.
+The choice between them is about feel, so it is Joel's, not a bot's.
+
+| Rent | Knows wins | First-timer wins | Worst week for evictions | What it costs |
+|---|---|---|---|---|
+| 160, 300, 780, 1575 (kept) | 34.3% | 26.2% | 45% in week four | week one is no test (99.3% pay it) |
+| 240, 290, 620, 1350 | 36% | 27% | 34% in week three | skill: knowing adds 0.2 weeks, under the bar (SHITE) |
+| 160, 430, 640, 1250 | 30.3% | 24.0% | 36% in week four | three first-timers in ten are out in week two; combos 36% (OK) |
+
+The first row's wins are 600 runs; the second row is the critic's 300 (its seeds run about five points kinder
+to the knowing bot); the third row's wins are 600 runs and its evictions the critic's 300.
+
+A harder week one. $260 is the rent 89.6% of first-timers pay, the old nine-in-ten target. Put on top of the
+present curve it drops wins to 18%: the cash left on Monday morning falls from about $120 to $45, and that is
+the stake for week two. With the later weeks eased (the second row) evictions spread out and close rent nights
+reach 40%, but luck decides week one and knowing the cast does not help yet, so the skill gap halves.
+
+A dear week two. The critic liked it (38% against 21%, knowing worth 0.5 weeks), but over 600 other seeds the
+gap was 30.3% against 24.0%, no wider than now. The skill gain was the seeds.
+
+Bot habits tried on the knowing bot, none kept: sitting through shorter rambles (36.0% against 34.0% over
+300 runs, inside the noise), two buying chats at once instead of three (no change at all), and shopping first
+from sellers it can open well with (33.3%, and 30.7% when it leaned on it harder). Knowing who to buy from is
+worth nothing because cash, not time, is what a run is short of early on.
+
+`npm run sim -- rent` was wrong since the pawn shop: it set each week's rent by cash alone and suggested
+160, 100, 200, 650. It now counts what pawning everything would add. At 0.75 it gives 160, 450, 550, 950,
+which the knowing bot wins 48% of the time in the critic's 300: too easy, and a run that pawns everything to pay is bare next week.
