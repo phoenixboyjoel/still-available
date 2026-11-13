@@ -13,11 +13,11 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   FULL TUBE (`high`: dither everywhere, bloom, grain, scanlines). They are the `LOOKS` table in `pixel-renderer.ts`.
   F4 turns sound off and on (remembered).
 - `npm run test` — sim tests. `npm run validate` — content gate. `npm run typecheck`. `npm run build`.
-- `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (97.5% on 2026-11-12, with the pawn shop).
+- `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (99.3% on 2026-11-12, with the pawn shop).
   Rerun it after changing any number in `src/content`; `npm run sim -- 200` is quicker.
 - `npm run sim -- full` — 300 whole runs each for two bots, a careful first-timer and one that knows the game,
   with a table week by week. A line starting `STALLED` means a bot found nothing that moved the clock: a bug.
-  On 2026-11-12, 500 runs: the knows-the-game bot wins 34.0% and the first-timer 23.2% (600 runs). `try=160,300,800,1500`
+  On 2026-11-12, 500 runs: the knows-the-game bot wins 34.3% and the first-timer 26.2% (600 runs). `try=160,300,780,1575`
   on the end plays any sim mode against another rent curve without writing it.
 - `npm run sim -- rent 0.87` — suggests a rent curve: each week set so that share of the knows-the-game runs
   still alive can pay. It prints the line for `src/content/run.ts` and writes nothing.
@@ -30,9 +30,10 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
 - `npm run sim -- review` — the critic (`tools/critic.ts`): four bots (first-timer, knows the game, replies at random,
   builds at random) play 200 whole runs each; it estimates minutes per run and marks each measure GOOD, OK or SHITE.
   The seconds-per-action table (`HUMAN`) and the bars (`BAR`) are judgments, at the top of that file. On 2026-11-12:
-  two marks are SHITE: skill (knowing the game adds 0.3 weeks paid and wins 39% against 25%; the bar is 0.36) and
-  FAIR END (55% of evictions hold stock worth more than the shortfall, 90% before the pawn shop). Close rent
-  nights are OK at 30%, counting those only paid by pawning. Run length is OK at about 93 minutes a win.
+  THIS IS GOOD, 15 good and 5 ok, but two of the ok marks sit on their bars and a few seeds would flip them:
+  skill (knowing the game adds 0.4 weeks paid; the bar is 0.36) and NO WALL (45% of evictions in week four; the
+  bar is 45%). Run length is OK at about 93 minutes a win. FAIR END is now a guard: no eviction the pawn shop
+  could have paid.
   It also marks flow: time between deals, dud days, days cut short or trailing off, and what kept chats come to.
 - `npm run sim -- kits` — the knows-the-game bot plays every starting kit and prints how each fares.
 
@@ -92,8 +93,8 @@ reloads it and wipes the run.
   of numbers in `src/content/upgrades.ts` answering the same hooks relics do; `relicSum` / `relicMul` read both, so a
   new upgrade effect is a hook and a call site, the same as a relic. Buying is `src/sim/upgrades.ts`.
 - The pawn shop (`pawn()` in `src/sim/game.ts`, `PAWN` in `src/content/run.ts`) takes anything you own, at home, at
-  any hour, for a share of the low end of your own guess. It takes no time and works after the day is over, which
-  is why STOCK and the item page stay open at bedtime. The bots only pawn on rent night, and only enough to pay.
+  any hour, for a share of the low end of your own guess. It takes no time and works after the day is over, wherever
+  the clock ran out on you, which is why STOCK and the item page stay open at bedtime. The bots only pawn on rent night, and only enough to pay.
 - Anything that takes a listed item out of `state.inventory` must call `releaseStock()` (`src/sim/world.ts`), or chats
   about it stay open with nothing behind them. `settle()` does it for a sale.
 - The cast (`src/content/regulars.ts`) is 48 named people who are the same in every run: a personality type plus

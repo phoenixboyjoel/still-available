@@ -448,3 +448,22 @@ Kits (300 runs): Box of Junk 33%, Dad's Garage 28%, Crate Digger 28%, Smooth Tal
 
 The knowing bot only lands the opener in a quarter of its chats. The rest are scammers, passers-by, deals
 taken at the first price, and loved replies it cannot afford to make (an offer above what it will pay).
+
+## A guard that found a bug, and the rent that followed (2026-11-12)
+
+FAIR END used to count stock at what it was truly worth. With a pawn shop the fair question is whether
+pawning would have paid the shortfall, so that is what it marks now; the old figure is still printed (51%).
+A bot always pawns, so the answer should be none. It was 7%: pawning was refused when the day ended away
+from home, though the night always ends at home. Fixed in `pawnBlock()`; it is 0% now.
+
+Two bot experiments, neither kept: a first-timer that does not happen to play the two-step combos does
+no worse (2.6 weeks either way), and no rent curve gets evictions under 45% in one week, because week one
+is paid 99% of the time and the losses fall in weeks three and four whichever way the curve leans.
+
+Rent is 160, 300, 780, 1575, the curve that splits those two weeks most evenly. Over 600 runs the bot that
+knows the game wins 34.3% and the first-timer 26.2%. The critic's 300 runs: THIS IS GOOD, 15 good, 5 ok,
+none shite. Two of the ok marks are on their bars: knowing the game adds 0.4 weeks paid (bar 0.36), and 45%
+of evictions fall in week four (bar 45%). Another set of seeds could put either back under.
+Kits (300 runs): Box of Junk 34%, Dad's Garage 29%, Crate Digger 29%, Smooth Talker 39%, Deep Pockets 29%.
+
+Week one is no longer a test: 99% pay it. It was meant to be about nine in ten.

@@ -9,7 +9,7 @@ export const START_CASH = 150;
  * of shorter days (shorter twice on 2026-11-12, the second time with the pawn shop), set by hand against `npm run sim -- full` so the bot that knows the game wins
  * about one run in three (docs/run-economy.md, "The short run").
  */
-export const RENT = [160, 300, 800, 1500];
+export const RENT = [160, 300, 780, 1575];
 
 /**
  * The pawn shop takes anything you own, at home, at any hour, for this share of the least you think it
