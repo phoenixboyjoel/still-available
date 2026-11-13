@@ -16,6 +16,7 @@ import { REGULARS } from '../src/content/regulars.ts';
 import { RELICS } from '../src/content/relics.ts';
 import { RENT } from '../src/content/run.ts';
 import { UPGRADES } from '../src/content/upgrades.ts';
+import { pawnPrice } from '../src/sim/game.ts';
 import { activeCombos } from '../src/sim/relics.ts';
 import { worth } from '../src/sim/stock.ts';
 import { TICKS_PER_DAY } from '../src/sim/types.ts';
@@ -88,8 +89,12 @@ export const BAR = {
   trailsOff: { tail: 4, good: 0.15, ok: 0.3 },
   /** Share of chats kept overnight that end in a deal, at least. */
   carried: { good: 0.4, ok: 0.25 },
-  /** Share of evictions where the unsold stock was worth more than the shortfall, at most. */
-  robbed: { good: 0.25, ok: 0.5 },
+  /**
+   * Share of evictions where the pawn shop would have paid the shortfall, at most. Until the pawn shop this counted
+   * stock at what it was truly worth, and nine evictions in ten failed it. A bot always pawns, so this is a guard:
+   * anything above zero is a bug in the bot or the game. The true-worth figure is still printed.
+   */
+  robbed: { good: 0.02, ok: 0.1 },
 };
 
 /** What the bot calls while it plays. */
@@ -129,7 +134,7 @@ export class Recorder implements Watch {
   /** Flow: when each deal closed (seconds of play), and what each day and each Sunday looked like. */
   payoffs: number[] = [];
   days: { weekday: boolean; deals: number; hanging: number; tail: number }[] = [];
-  sundays: { cash: number; rent: number; stock: number }[] = [];
+  sundays: { cash: number; rent: number; stock: number; pawn: number }[] = [];
   carried = new Set<number>();
   /** Chats opened with the reply that person loves, chats where a hated one was used, and chats haggled in at all. */
   openers = new Set<number>();
@@ -210,7 +215,7 @@ export class Recorder implements Watch {
     this.tail = 0;
     this.nights += 1;
     for (const t of open) if (t.lastTactic !== null && t.person.patience > OVERNIGHT.patience) this.carried.add(t.id);
-    if (state.day % 7 === 6) this.sundays.push({ cash: state.cash, rent: state.rent, stock: state.inventory.reduce((n, o) => n + worth(o), 0) });
+    if (state.day % 7 === 6) this.sundays.push({ cash: state.cash, rent: state.rent, stock: state.inventory.reduce((n, o) => n + worth(o), 0), pawn: state.inventory.reduce((n, o) => n + pawnPrice(state, o), 0) });
     for (const t of state.threads) {
       if (t.person.regular) { this.people.add(t.person.regular); if (state.day < 7) this.early.add(t.person.regular); }
       if (t.outcome === 'deal') this.items.add(t.itemId);
@@ -361,7 +366,7 @@ export function review(play: (seed: string, who: Player, watch: Watch) => Played
   for (const x of knows) { keptNights += x.log.nights; for (const id of x.log.carried) { kept += 1; if (x.log.outcomes.get(id) === 'deal') keptDeal += 1; } }
   say(atLeast(keptDeal / Math.max(1, kept), BAR.carried), 'OVERNIGHT', `${(kept / Math.max(1, keptNights)).toFixed(1)} chats are kept each night and ${pct(keptDeal / Math.max(1, kept))} of them end in a deal`, `${pct(BAR.carried.good)} or more`);
 
-  let evicted = 0, near = 0, robbed = 0;
+  let evicted = 0, near = 0, robbed = 0, held = 0;
   const short: number[] = [], cover: number[] = [];
   for (const x of [...knows, ...first]) {
     if (x.r.won) continue;
@@ -370,10 +375,11 @@ export function review(play: (seed: string, who: Player, watch: Watch) => Played
     evicted += 1;
     short.push((s.rent - s.cash) / s.rent);
     if (s.rent - s.cash <= s.rent * BAR.close.within) near += 1;
-    if (s.stock > s.rent - s.cash) robbed += 1;
+    if (s.stock > s.rent - s.cash) held += 1;
+    if (s.pawn >= s.rent - s.cash) robbed += 1;
     cover.push(s.stock / (s.rent - s.cash));
   }
-  say(atMost(robbed / Math.max(1, evicted), BAR.robbed), 'FAIR END', `${pct(robbed / Math.max(1, evicted))} of evictions come with unsold stock worth more than the shortfall; ${pct(near / Math.max(1, evicted))} are short by ${pct(BAR.close.within)} of the rent or less (a middling one by ${pct(median(short))}, with stock worth ${median(cover).toFixed(1)}x the shortfall); the pawn shop saves ${pct(knows.reduce((n, x) => n + x.r.pawned, 0) / Math.max(1, nights))} of rent nights, and ${pct(wins.filter((x) => x.r.pawned > 0).length / Math.max(1, wins.length))} of wins needed it`, `${pct(BAR.robbed.good)} at most with the goods to cover it`);
+  say(atMost(robbed / Math.max(1, evicted), BAR.robbed), 'FAIR END', `${pct(robbed / Math.max(1, evicted))} of evictions could have been paid by pawning (${pct(held / Math.max(1, evicted))} hold stock truly worth more than the shortfall); ${pct(near / Math.max(1, evicted))} are short by ${pct(BAR.close.within)} of the rent or less (a middling one by ${pct(median(short))}, with stock worth ${median(cover).toFixed(1)}x the shortfall); the pawn shop saves ${pct(knows.reduce((n, x) => n + x.r.pawned, 0) / Math.max(1, nights))} of rent nights, and ${pct(wins.filter((x) => x.r.pawned > 0).length / Math.max(1, wins.length))} of wins needed it`, 'none: the pawn shop should always have been enough or not');
 
   const stalls = everyone.reduce((n, x) => n + x.r.stalls, 0);
   if (stalls > 0) say('SHITE', 'BUG', `a bot found nothing that moved the clock ${stalls} times`, 'never');
