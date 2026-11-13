@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { OVERNIGHT } from '../src/content/archetypes.ts';
 import { TRUNK_SPACE } from '../src/content/flipping.ts';
 import { RELICS, RELIC_VALUES } from '../src/content/relics.ts';
-import { RELIC_OFFER, RELIC_SLOTS, RENT, START_CASH } from '../src/content/run.ts';
+import { PAWN, RELIC_OFFER, RELIC_SLOTS, RENT, START_CASH } from '../src/content/run.ts';
 import { HOME } from '../src/content/town.ts';
 import { DIVE, SUNDAY } from '../src/content/weekend.ts';
 import { pull, startDive, trunkCols } from '../src/sim/dive.ts';
-import { act, flipOptions, newGame, nextDay, openThread, optionsFor, setPrice, spawn, wait } from '../src/sim/game.ts';
+import { act, flipOptions, newGame, nextDay, openThread, optionsFor, pawn, pawnPrice, setPrice, spawn, wait } from '../src/sim/game.ts';
 import { drive, travelTicks } from '../src/sim/meetup.ts';
 import { grantRelic, relicMul, relicSum, rollRelics } from '../src/sim/relics.ts';
 import { restore, serialise, SAVE_VERSION } from '../src/sim/save.ts';
-import { fitsIn, interest, plainGoods, sight, space } from '../src/sim/stock.ts';
+import { fitsIn, guess, interest, plainGoods, sight, space } from '../src/sim/stock.ts';
 import { TICKS_PER_DAY } from '../src/sim/types.ts';
 import type { GameState } from '../src/sim/types.ts';
 import { endDay, takeRelic } from '../src/sim/week.ts';
@@ -282,5 +282,45 @@ describe('overnight', () => {
     // Night after night it runs out.
     for (let i = 0; i < 20 && talking.outcome === 'open'; i++) nextDay(state);
     expect(talking.outcome).toBe('ghosted');
+  });
+});
+
+describe('the pawn shop', () => {
+  it('pays a share of the low guess on the spot, and anyone asking about the thing is out of luck', () => {
+    const state = newGame('P1');
+    const o = state.inventory[0];
+    setPrice(state, o.uid, 50);
+    const asking = spawn(state, 'lowballer', o.itemId);
+    asking.stockUid = o.uid;
+    const price = pawnPrice(state, o);
+    expect(price).toBe(Math.max(1, Math.round(guess(state, o, true)[0] * PAWN.rate)));
+    const cash = state.cash, tick = state.tick, held = state.inventory.length;
+    expect(pawn(state, o.uid)).toBe(true);
+    expect(state.cash).toBe(cash + price);
+    expect(state.tick).toBe(tick);
+    expect(state.inventory.length).toBe(held - 1);
+    expect(asking.outcome).toBe('gone');
+    expect(pawn(state, o.uid)).toBe(false);
+  });
+
+  it('is open after hours at home, and shut anywhere else', () => {
+    const state = newGame('P2');
+    state.zone = 'elsewhere';
+    expect(pawn(state, state.inventory[0].uid)).toBe(false);
+    state.zone = HOME;
+    state.tick = TICKS_PER_DAY;
+    expect(pawn(state, state.inventory[0].uid)).toBe(true);
+  });
+
+  it('saves a Sunday that ends a little short', () => {
+    const state = newGame('P3');
+    state.day = 6;
+    state.tick = TICKS_PER_DAY;
+    const o = state.inventory[0];
+    state.cash = state.rent - pawnPrice(state, o);
+    expect(pawn(state, o.uid)).toBe(true);
+    expect(endDay(state)).toBe(true);
+    expect(state.phase).not.toBe('evicted');
+    expect(state.weeksPaid).toBe(1);
   });
 });

@@ -393,3 +393,28 @@ Six more marks in `npm run sim -- review`, 300 runs each. The bars are judgments
   what it is truly worth, not what could be had for it by Sunday night.
 
 With three marks SHITE the headline reads THIS IS SHITE again. Nothing got worse: the third is new.
+
+## The pawn shop (2026-11-12)
+
+FAIR END said nine evictions in ten came with stock on the shelves worth more than the shortfall. So: at
+home, at any hour, the pawn shop takes anything you own for 40% of the low end of your own guess
+(`PAWN.rate`). It takes no time and the thing is gone. Paying on your guess, not on what it is truly
+worth, means the offer tells you nothing you did not know. On a short Sunday the bedtime screen says to
+pawn something if pawning could cover it, and STOCK stays open after hours.
+
+The bots pawn only on rent night and only enough to pay. With nothing else changed that took the bot that
+knows the game from 32% of runs won to 53%, and the first-timer from 21% to 35%. That slack went on the
+clock again: a day is 8:00 to 16:00, 16 ticks (a 16-tick day without the pawn shop won 12%). Rent is
+160, 300, 720, 1400; 160, 300, 640, 1500 put 49% of evictions in week four.
+
+After (500 runs; critic 300): knows the game 31.4%, first-timer 21.6%, week one paid 97.5%. A win is about
+90 minutes and 53 deals. The pawn shop pays 17% of rent nights and 48% of wins use it at least once.
+Evictions with stock worth more than the shortfall: 56%, from 90%; at the middle the stock is now worth
+1.2 times the shortfall, from 4.4. Evictions short by a quarter of the rent or less: 14%, from 35%. A
+middling eviction is now 68% short: when a run ends, it is not close.
+Kits (300 runs): Box of Junk 31%, Dad's Garage 21%, Crate Digger 36%, Smooth Talker 44%, Deep Pockets 29%.
+
+Still wrong: FAIR END keeps its SHITE mark because it counts stock at true worth and the pawn shop pays
+40% of a low guess; the bar may be the thing that is wrong now. Close calls are 20% before pawning.
+Skill by weeks paid is +0.2. Dud weekdays rose to 11% and 48% of days still end mid-chat. Nobody has
+tried pawning midweek to free a shelf, and the bots never do.

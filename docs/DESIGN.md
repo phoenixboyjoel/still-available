@@ -34,7 +34,7 @@ My calls (not yet agreed — reject any of these):
 
 ## The game in one page
 
-**Resources.** Cash. Time (a day was 8:00–22:00 = 56 ticks; now 8:00–17:00 = 18 half-hour ticks). Space (apartment shelves + car trunk,
+**Resources.** Cash. Time (a day was 8:00–22:00 = 56 ticks; now 8:00–16:00 = 16 half-hour ticks). Space (apartment shelves + car trunk,
 items are S/M/L). Rep (your seller star rating; drives how many and what kind of people message you).
 
 **Stats** (kept small on purpose): three, levelled by doing and boosted by relics — **Charm**

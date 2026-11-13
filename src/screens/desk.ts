@@ -13,7 +13,7 @@ import { UPGRADES } from '../content/upgrades.ts';
 import { DIVE, SATURDAY } from '../content/weekend.ts';
 import { AMBIENT, Batch, FLAT, RELIEF } from '../render/batch.ts';
 import { diveBlock, startDive } from '../sim/dive.ts';
-import { act, canMove, clockText, dayOver, flip, flipOptions, moveItem, openThread, optionsFor, setPrice, wait } from '../sim/game.ts';
+import { act, canMove, clockText, dayOver, flip, flipOptions, moveItem, openThread, optionsFor, pawn, pawnBlock, pawnPrice, setPrice, wait } from '../sim/game.ts';
 import { agenda, drive, driveBlock, meetAct, meetBlock, meetOptions, meetupFor, reachable, schedule, slotOptions, startMeeting, travelTicks, zoneName } from '../sim/meetup.ts';
 import { activeCombos } from '../sim/relics.ts';
 import { aThing, describe, guess, inStall, interest, quality, sight, space, spaceUsed } from '../sim/stock.ts';
@@ -301,7 +301,7 @@ export class DeskScreen {
     if (this.state.phase !== 'play') { this.drawRunOver(); return; }
     if (this.page === 'meet') { this.drawMeet(); return; }
     if (this.page === 'dive') { this.diveView.draw(this.state, this.time, (g) => this.itemHint(g, true)); return; }
-    if (dayOver(this.state) && this.page !== 'profile') { this.drawDayOver(); return; }
+    if (dayOver(this.state) && this.page !== 'profile' && this.page !== 'stock' && this.page !== 'item') { this.drawDayOver(); return; }
     if (this.page === 'feed') this.drawFeed();
     else if (this.page === 'inbox') this.drawInbox();
     else if (this.page === 'profile') this.drawProfile();
@@ -339,14 +339,16 @@ export class DeskScreen {
     const due = rentDueTonight(state);
     const short = state.rent - state.cash;
     if (due) {
-      ui.labelCentre('The landlord is at the door.', MID.x, MID.w, 170, C.plum1);
-      ui.labelCentre(short > 0 ? `You're $${short} short.` : `$${state.rent}, and you have it.`, MID.x, MID.w, 180, short > 0 ? C.red1 : C.teal0);
+      const hock = state.inventory.reduce((n, o) => n + pawnPrice(state, o), 0);
+      const pawnable = short > 0 && hock >= short;
+      ui.labelCentre(pawnable ? `You're $${short} short of the rent.` : 'The landlord is at the door.', MID.x, MID.w, 170, pawnable ? C.red1 : C.plum1);
+      ui.labelCentre(pawnable ? 'Pawn something in STOCK.' : short > 0 ? `You're $${short} short.` : `$${state.rent}, and you have it.`, MID.x, MID.w, 180, short > 0 ? C.red1 : C.teal0);
     } else {
       ui.labelCentre('Unanswered chats go cold overnight.', MID.x, MID.w, 170, C.teal0);
       ui.labelCentre('Anything agreed is booked for 9:00.', MID.x, MID.w, 180, C.teal0);
     }
     const text = !due ? 'SLEEP' : short > 0 ? 'OPEN THE DOOR' : `PAY $${state.rent}`;
-    const hint = !due ? '' : short > 0 ? "There's nothing left to sell tonight. This is the end of the run." : 'Hand it over. He has something for tenants who pay.';
+    const hint = !due ? '' : short > 0 ? 'Short of the rent, this is the end of the run.' : 'Hand it over. He has something for tenants who pay.';
     if (ui.button(MID.x + 77, 194, 100, 18, text, true, hint)) {
       endDay(state);
       this.activeThread = null;
@@ -694,9 +696,13 @@ export class DeskScreen {
     if (ui.button(x, 213, 60, 14, 'BACK')) this.go('stock');
     const to = o.where === 'shelf' ? 'trunk' : 'shelf';
     const can = canMove(state, o, to) && !dayOver(state) && state.zone === HOME;
-    const moveHint = can ? "Carry it out to the car, or back in. 15 minutes. You can't work on things in the trunk."
+    const moveHint = can ? `Carry it out to the car, or back in. ${TICK_MINUTES} minutes. You can't work on things in the trunk.`
       : state.zone === HOME ? "It doesn't fit there." : "You're not at home.";
     if (ui.button(x + 64, 213, 80, 14, to === 'trunk' ? 'TO TRUNK' : 'TO SHELF', can, moveHint)) moveItem(state, o.uid, to);
+    const why = pawnBlock(state);
+    const cash = pawnPrice(state, o);
+    const pawnHint = why ? `Not now: ${why}.` : `The pawn shop takes it tonight for $${cash}, no questions. It's gone for good.`;
+    if (ui.button(x + w - 90, 213, 90, 14, `PAWN IT $${cash}`, why === '', pawnHint) && pawn(state, o.uid)) this.go('stock');
   }
 
   private drawInbox(): void {

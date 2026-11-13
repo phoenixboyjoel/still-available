@@ -4,7 +4,6 @@ import { HOME, MEET, ZONES } from '../src/content/town.ts';
 import { act, closeNow, flipOptions, newGame, nextDay, optionsFor, spawn, wait } from '../src/sim/game.ts';
 import { agenda, drive, meetAct, meetBlock, meetOptions, meetupFor, schedule, slotOptions, startMeeting, travelTicks } from '../src/sim/meetup.ts';
 import { worth } from '../src/sim/stock.ts';
-import { TICKS_PER_DAY } from '../src/sim/types.ts';
 import type { GameState, ItemState, Meetup, Thread } from '../src/sim/types.ts';
 
 const seeds = Array.from({ length: 80 }, (_, i) => `M-${i}`);
@@ -342,7 +341,9 @@ suite('time pressure', () => {
     act(state, t.id, 'fair');
     t.person.patience = Math.min(t.person.patience, 1);
     if (t.outcome === 'open') expect(t.replyBy).toBeGreaterThan(state.tick);
-    wait(state, TICKS_PER_DAY);
+    // Their window can outlast what is left of a short day, so bring it to the next tick.
+    if (t.outcome === 'open') t.replyBy = state.tick + 1;
+    wait(state, 1);
     expect(t.outcome).toBe('ghosted');
   });
 

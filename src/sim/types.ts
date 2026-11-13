@@ -464,10 +464,11 @@ export interface TacticOption {
 }
 
 /**
- * A day is 8:00 to 17:00. It was 56 quarter-hours until 2026-11-11, when the critic timed a run at nine hours,
- * then 24 half-hours for a day, until fewer no-shows and chats that last the night made 18 do the same work.
+ * A day is 8:00 to 16:00. It was 56 quarter-hours until 2026-11-11, when the critic timed a run at nine hours,
+ * then 24 half-hours for a day, until fewer no-shows and chats that last the night made 18 do the same work,
+ * then 16 once the pawn shop (2026-11-12) meant a short Sunday was not the end.
  */
-export const TICKS_PER_DAY = 18;
+export const TICKS_PER_DAY = 16;
 /** Minutes of game clock in one tick. */
 export const TICK_MINUTES = 30;
 export const DAY_NAMES = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;

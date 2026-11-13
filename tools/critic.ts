@@ -101,7 +101,7 @@ export interface Watch {
 }
 
 /** What the bot hands back for a run: the part of its result the critic reads. */
-export interface Played { cash: number[]; weeks: number; won: boolean; stalls: number }
+export interface Played { cash: number[]; weeks: number; won: boolean; stalls: number; pawned: number }
 
 interface Seen { len: number; price: number; pending: boolean }
 
@@ -363,7 +363,7 @@ export function review(play: (seed: string, who: Player, watch: Watch) => Played
     if (s.stock > s.rent - s.cash) robbed += 1;
     cover.push(s.stock / (s.rent - s.cash));
   }
-  say(atMost(robbed / Math.max(1, evicted), BAR.robbed), 'FAIR END', `${pct(robbed / Math.max(1, evicted))} of evictions come with unsold stock worth more than the shortfall; ${pct(near / Math.max(1, evicted))} are short by ${pct(BAR.close.within)} of the rent or less (a middling one by ${pct(median(short))}, with stock worth ${median(cover).toFixed(1)}x the shortfall)`, `${pct(BAR.robbed.good)} at most with the goods to cover it`);
+  say(atMost(robbed / Math.max(1, evicted), BAR.robbed), 'FAIR END', `${pct(robbed / Math.max(1, evicted))} of evictions come with unsold stock worth more than the shortfall; ${pct(near / Math.max(1, evicted))} are short by ${pct(BAR.close.within)} of the rent or less (a middling one by ${pct(median(short))}, with stock worth ${median(cover).toFixed(1)}x the shortfall); the pawn shop saves ${pct(knows.reduce((n, x) => n + x.r.pawned, 0) / Math.max(1, nights))} of rent nights, and ${pct(wins.filter((x) => x.r.pawned > 0).length / Math.max(1, wins.length))} of wins needed it`, `${pct(BAR.robbed.good)} at most with the goods to cover it`);
 
   const stalls = everyone.reduce((n, x) => n + x.r.stalls, 0);
   if (stalls > 0) say('SHITE', 'BUG', `a bot found nothing that moved the clock ${stalls} times`, 'never');

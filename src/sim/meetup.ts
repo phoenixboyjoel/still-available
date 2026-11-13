@@ -349,7 +349,7 @@ export function meetAct(state: GameState, key: string): boolean {
     if (meeting.funny) {
       them(state, t, MEET_LINES.buyer.paid);
       state.inventory.splice(state.inventory.indexOf(o), 1);
-      releaseStock(state, t);
+      releaseStock(state, t.stockUid, t);
       note(state, t, MEET_NOTES.funnyTaken.replace('{item}', ITEMS[t.itemId].name), 'bad');
       end(state, t, 'scammed');
       return true;

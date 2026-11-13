@@ -21,7 +21,7 @@ import { HOME, MEET } from '../src/content/town.ts';
 import { UPGRADES } from '../src/content/upgrades.ts';
 import { DIVE, SATURDAY } from '../src/content/weekend.ts';
 import { diveBlock, finishPacking, known, leaveDive, place, pull, pullInfo, shoo, shooBlock, startDive, trunkCols } from '../src/sim/dive.ts';
-import { act, flip, flipOptions, newGame, openThread, optionsFor, setPrice, wait } from '../src/sim/game.ts';
+import { act, flip, flipOptions, newGame, openThread, optionsFor, pawn, pawnPrice, setPrice, wait } from '../src/sim/game.ts';
 import { agenda, drive, meetAct, meetBlock, meetOptions, schedule, slotOptions, startMeeting, travelTicks } from '../src/sim/meetup.ts';
 import { guess, inspect, roomFor } from '../src/sim/stock.ts';
 import { DAY_NAMES, TICKS_PER_DAY } from '../src/sim/types.ts';
@@ -300,6 +300,21 @@ function turn(state: GameState, tally: Tally): boolean {
   return false;
 }
 
+/**
+ * Short on rent night: pawn just enough to pay, if pawning can cover it at all. Each time, the cheapest
+ * single thing that closes the gap, or failing that the dearest. Returns whether it pawned anything.
+ */
+function scrape(state: GameState): boolean {
+  const gap = (): number => state.rent - state.cash;
+  if (gap() <= 0 || state.inventory.reduce((n, o) => n + pawnPrice(state, o), 0) < gap()) return false;
+  while (gap() > 0) {
+    const by = [...state.inventory].sort((a, b) => pawnPrice(state, a) - pawnPrice(state, b));
+    const pick = by.find((o) => pawnPrice(state, o) >= gap()) ?? by[by.length - 1];
+    if (!pick || !pawn(state, pick.uid)) return false;
+  }
+  return true;
+}
+
 interface Tally { dives: number; rescued: number; upgrades: number }
 
 interface Result {
@@ -315,6 +330,8 @@ interface Result {
   won: boolean;
   /** Days the bot could find nothing that moved the clock. Anything but zero is a bug, in it or the game. */
   stalls: number;
+  /** Rent nights it only paid by pawning. */
+  pawned: number;
 }
 
 /** One run, for `weeks` weeks or until the landlord ends it. */
@@ -323,7 +340,7 @@ function playRun(seed: string, policy: Policy, weeks: number, kit?: string, watc
   DICE = [...seed].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
   const state = newGame(seed, kit);
   const tally: Tally = { dives: 0, rescued: 0, upgrades: 0 };
-  const out: Result = { cash: [], weeks: 0, stake: [], sales: [], bought: 0, sold: 0, blocked: [], dives: 0, rescued: 0, rep: 0, stock: 0, upgrades: 0, won: false, stalls: 0 };
+  const out: Result = { cash: [], weeks: 0, stake: [], sales: [], bought: 0, sold: 0, blocked: [], dives: 0, rescued: 0, rep: 0, stock: 0, upgrades: 0, won: false, stalls: 0, pawned: 0 };
   let soldBefore = 0;
   for (let day = 0; day < weeks * 7; day++) {
     // Yesterday's unsold stock gets cheaper.
@@ -340,6 +357,7 @@ function playRun(seed: string, policy: Policy, weeks: number, kit?: string, watc
     out.cash.push(state.cash);
     watch?.night(state);
     const sunday = day % 7 === 6;
+    if (sunday && scrape(state)) out.pawned += 1;
     if (sunday) {
       const sold = state.totals.sold + state.ledger.sold;
       out.sales.push(sold - soldBefore);
@@ -438,7 +456,7 @@ function reportFullRuns(runs: number): void {
       console.log(`  ${cell(w + 1, 4)} ${cell(`$${RENT[w]}`, 6)} ${cell(reached.length, 8)} ${cell(paid.length, 6)} ${cell(share(paid.length, reached.length), 9)} `
         + `${cell(`$${median(reached.map((r) => r.cash[w * 7 + 6]))}`, 13)} ${cell(`${at(reached.map((r) => r.cash[w * 7 + 6] / RENT[w]), 0.25).toFixed(2)} to ${at(reached.map((r) => r.cash[w * 7 + 6] / RENT[w]), 0.75).toFixed(2)}`, 24)} ${cell(paid.length ? `$${median(paid.map((r) => r.stake[w] ?? 0))}` : '-', 16)} ${cell(median(reached.map((r) => r.sales[w])), 6)}`);
     }
-    console.log(`  per run: bought ${mean(results.map((r) => r.bought)).toFixed(1)}, sold ${mean(results.map((r) => r.sold)).toFixed(1)}, Rep at the end ${mean(results.map((r) => r.rep)).toFixed(1)}, upgrades bought ${mean(results.map((r) => r.upgrades)).toFixed(1)}`);
+    console.log(`  per run: bought ${mean(results.map((r) => r.bought)).toFixed(1)}, sold ${mean(results.map((r) => r.sold)).toFixed(1)}, Rep at the end ${mean(results.map((r) => r.rep)).toFixed(1)}, upgrades bought ${mean(results.map((r) => r.upgrades)).toFixed(1)}, rent nights paid by pawning ${mean(results.map((r) => r.pawned)).toFixed(2)}`);
     const stalls = results.reduce((n, r) => n + r.stalls, 0);
     if (stalls > 0) console.log(`  STALLED ${stalls} times: the bot found nothing that moved the clock. That is a bug.`);
   }

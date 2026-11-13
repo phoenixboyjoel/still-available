@@ -15,7 +15,7 @@ import { Feel } from './screens/feel.ts';
 import { TitleScreen } from './screens/title.ts';
 import type { FileInfo } from './screens/title.ts';
 import { finishPacking, leaveDive, place, pull, pullInfo, shoo, startDive } from './sim/dive.ts';
-import { act, flip, flipOptions, newGame, nextDay, optionsFor, setPrice, spawn } from './sim/game.ts';
+import { act, flip, flipOptions, newGame, nextDay, optionsFor, pawn, setPrice, spawn } from './sim/game.ts';
 import { agenda, drive, meetAct, meetOptions, schedule, slotOptions, startMeeting } from './sim/meetup.ts';
 import { makeRandomSeedString } from './sim/prng.ts';
 import { grantRelic } from './sim/relics.ts';
@@ -258,6 +258,8 @@ Object.assign(window, {
     /** Your stock: game.price(uid, 80), game.flip(uid, 'clean'), game.work(uid) lists what is possible. */
     price: (uid: number, price: number | null) => setPrice(run(), uid, price),
     flip: (uid: number, action: FlipAction) => flip(run(), uid, action),
+    /** Hand it to the pawn shop: game.pawn(uid). */
+    pawn: (uid: number) => pawn(run(), uid),
     work: (uid: number) => flipOptions(run(), run().inventory.find((o) => o.uid === uid)!),
     worth,
     /** Town: game.slots(threadId), game.schedule(threadId, 'asap'), game.drive('river'), game.meet(meetupId), game.meetAct('pay'). */

@@ -3,7 +3,7 @@
 Engine: Vite + TypeScript + three.js (no other runtime libraries) - Repo: `C:\PFS\projects\still-available` - Vault note: TODO(joel): no project code or vault note assigned yet
 
 Marketplace-flipping roguelike. Design and build order: `docs/DESIGN.md`. The run: `docs/run-economy.md`. It was eight weeks; since 2026-11-11 it is four weeks
-of 8:00 to 17:00 days in half-hour ticks ("The short run" and "Fewer wasted chats" there), about 63 deals and 105 minutes a win by the critic's estimate. First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
+of 8:00 to 16:00 days in half-hour ticks ("The short run", "Fewer wasted chats" and "The pawn shop" there), about 53 deals and 90 minutes a win by the critic's estimate. First build state: all 7 steps of the first build are done (step 7 added procedural sound, a music loop, screen shake,
 flicker, the cash tick-up and portrait reactions). Nothing here has been hand-played or tuned by ear yet.
 
 ## Run
@@ -13,11 +13,11 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   FULL TUBE (`high`: dither everywhere, bloom, grain, scanlines). They are the `LOOKS` table in `pixel-renderer.ts`.
   F4 turns sound off and on (remembered).
 - `npm run test` — sim tests. `npm run validate` — content gate. `npm run typecheck`. `npm run build`.
-- `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (88.7% on 2026-11-12).
+- `npm run sim` — the balance bot plays 1000 week-ones and prints how often rent is made (97.5% on 2026-11-12, with the pawn shop).
   Rerun it after changing any number in `src/content`; `npm run sim -- 200` is quicker.
 - `npm run sim -- full` — 300 whole runs each for two bots, a careful first-timer and one that knows the game,
   with a table week by week. A line starting `STALLED` means a bot found nothing that moved the clock: a bug.
-  On 2026-11-12, 500 runs: the knows-the-game bot wins 31.6% and the first-timer 20.6%. `try=160,320,680,1600`
+  On 2026-11-12, 500 runs: the knows-the-game bot wins 31.4% and the first-timer 21.6%. `try=160,300,720,1400`
   on the end plays any sim mode against another rent curve without writing it.
 - `npm run sim -- rent 0.87` — suggests a rent curve: each week set so that share of the knows-the-game runs
   still alive can pay. It prints the line for `src/content/run.ts` and writes nothing.
@@ -30,10 +30,10 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
 - `npm run sim -- review` — the critic (`tools/critic.ts`): four bots (first-timer, knows the game, replies at random,
   builds at random) play 200 whole runs each; it estimates minutes per run and marks each measure GOOD, OK or SHITE.
   The seconds-per-action table (`HUMAN`) and the bars (`BAR`) are judgments, at the top of that file. On 2026-11-12:
-  two marks are SHITE: skill (knowing the game adds 0.1 weeks paid, though it wins 32% against 26%) and close rent
-  nights (17%). Run length is OK at about 105 minutes a win (it was 527, then 128).
-  It also marks flow: time between deals, dud days, days cut short or trailing off, what kept chats come to, and
-  whether an eviction came with the goods to cover it (FAIR END, SHITE at 90%).
+  three marks are SHITE: skill (knowing the game adds 0.2 weeks paid, though it wins 37% against 27%), close rent
+  nights (20%, with another 17% saved by pawning) and FAIR END (56% of evictions hold stock worth more than the
+  shortfall, down from 90% before the pawn shop). Run length is OK at about 90 minutes a win (it was 527, 128, 105).
+  It also marks flow: time between deals, dud days, days cut short or trailing off, and what kept chats come to.
 - `npm run sim -- kits` — the knows-the-game bot plays every starting kit and prints how each fares.
 
 ## After every change
@@ -41,7 +41,7 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
 Run `npm run typecheck`, `npm run test` and `npm run validate`, then play the changed feature in the browser.
 `window.game` is the debug hook: `game.state`, `game.click(x, y)` and `game.key(k)` in 480x270 screen
 coordinates, `game.fps`, `game.desk.view`, `game.spawn(archetype, item)`, `game.options(threadId)`, `game.price(uid, n)`,
-`game.flip(uid, 'clean')`, `game.work(uid)`, `game.worth(item)`, `game.slots(threadId)`,
+`game.flip(uid, 'clean')`, `game.pawn(uid)`, `game.work(uid)`, `game.worth(item)`, `game.slots(threadId)`,
 `game.schedule(threadId, 'asap')`, `game.drive(zone)`, `game.meet(meetupId)`, `game.meetOptions()`, `game.meetAct(key)`,
 `game.sleep()` (skip to tomorrow), `game.dive()`, `game.pile()`, `game.pull(id)`, `game.shoo()`, `game.leave()`,
 `game.place(id, x, y, rot)`, `game.pack()`, `game.endDay()` (bed, with rent on Sunday), `game.take(relicId)`,
@@ -58,7 +58,7 @@ reloads it and wipes the run.
 - Every random roll goes through `state.rng` (seeded). No `Math.random` in the sim.
 - Numbers live in `src/content`, never in UI code. One file per character in `src/content/people/`
   holds that archetype's numbers and its lines; shared tables are in `archetypes.ts`.
-- A tick is `TICK_MINUTES` (30) and a day is `TICKS_PER_DAY` (18) of them, both in `src/sim/types.ts`. Never write
+- A tick is `TICK_MINUTES` (30) and a day is `TICKS_PER_DAY` (16) of them, both in `src/sim/types.ts`. Never write
   15, 30 or 56 into a screen or a line of copy: multiply by `TICK_MINUTES`.
 - The clock only moves through `advance()` in `src/sim/world.ts`; that is also where buyers find your
   listings, people you left waiting lose patience, and meetups get missed. `world.ts` is shared
@@ -88,6 +88,9 @@ reloads it and wipes the run.
 - An upgrade is bought with cash on the UPGRADES page (reached from STOCK) and kept for the run. Each level is a row
   of numbers in `src/content/upgrades.ts` answering the same hooks relics do; `relicSum` / `relicMul` read both, so a
   new upgrade effect is a hook and a call site, the same as a relic. Buying is `src/sim/upgrades.ts`.
+- The pawn shop (`pawn()` in `src/sim/game.ts`, `PAWN` in `src/content/run.ts`) takes anything you own, at home, at
+  any hour, for a share of the low end of your own guess. It takes no time and works after the day is over, which
+  is why STOCK and the item page stay open at bedtime. The bots only pawn on rent night, and only enough to pay.
 - Anything that takes a listed item out of `state.inventory` must call `releaseStock()` (`src/sim/world.ts`), or chats
   about it stay open with nothing behind them. `settle()` does it for a sale.
 - The cast (`src/content/regulars.ts`) is 48 named people who are the same in every run: a personality type plus

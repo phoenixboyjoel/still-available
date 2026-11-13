@@ -5,7 +5,7 @@ import { REGULARS } from '../content/regulars.ts';
 import { ITEMS, SCENE_LABELS } from '../content/items.ts';
 import { LANDLORD_NAME, LANDLORD_TEXTS } from '../content/lines/landlord.ts';
 import { PLAYER_OPEN } from '../content/lines/player.ts';
-import { RENT, REPORT_REP_PER_DAY, START_CASH } from '../content/run.ts';
+import { PAWN, PAWNED_NOTE, RENT, REPORT_REP_PER_DAY, START_CASH } from '../content/run.ts';
 import { HOME } from '../content/town.ts';
 import { SATURDAY, SUNDAY, SUNDAY_RULES, WEEKEND_NOTES } from '../content/weekend.ts';
 import { meetupFor, schedule } from './meetup.ts';
@@ -13,11 +13,11 @@ import { applyStyle, maybeDigress, openingLine, roundPrice, step, tacticOptions 
 import type { Said } from './negotiation.ts';
 import { PRNG } from './prng.ts';
 import { relicMul, relicSum } from './relics.ts';
-import { claimedWorth, defectDef, feedTiers, fitsIn, issues, partsCost, plainGoods, rollGoods, roomFor, trunkTakesLarge, worth } from './stock.ts';
+import { claimedWorth, defectDef, feedTiers, fitsIn, guess, issues, partsCost, plainGoods, rollGoods, roomFor, trunkTakesLarge, worth } from './stock.ts';
 import { SCENE_XP, TICK_MINUTES, TICKS_PER_DAY } from './types.ts';
 import type { Contact, FlipAction, GameState, Habits, HaggleContext, ItemDef, ItemState, Listing, OwnedItem, SceneId, StatId, TacticOption, Thread } from './types.ts';
 import {
-  advance, awaitReply, gainScene, gainStat, inquire, missMeetup, newLedger, newThread, news, own, pickRegular, rollPerson, say, settle, weighted,
+  advance, awaitReply, gainScene, gainStat, inquire, missMeetup, newLedger, newThread, news, own, pickRegular, releaseStock, rollPerson, say, settle, weighted,
 } from './world.ts';
 
 /** Commands for the desk: the feed, chats and your own stock. Town commands are in meetup.ts. */
@@ -260,6 +260,31 @@ export function setPrice(state: GameState, uid: number, price: number | null): b
   const o = state.inventory.find((i) => i.uid === uid);
   if (!o) return false;
   o.price = price === null ? null : Math.max(1, Math.min(9995, Math.round(price)));
+  return true;
+}
+
+/** What the pawn shop gives for it: a share of the low end of your own guess, so it tells you nothing new. */
+export function pawnPrice(state: GameState, o: OwnedItem): number {
+  return Math.max(1, Math.round(guess(state, o, true)[0] * PAWN.rate));
+}
+
+/** Why you cannot pawn just now, or '' if you can. It takes no time, and works after the day is over. */
+export function pawnBlock(state: GameState): string {
+  if (state.phase !== 'play') return 'the run is over';
+  if (state.meeting || state.dive) return "you're busy";
+  if (state.zone !== HOME) return "you're not at home";
+  return '';
+}
+
+/** Hand an item to the pawn shop for cash on the spot. Anyone asking about it is out of luck. */
+export function pawn(state: GameState, uid: number): boolean {
+  const o = state.inventory.find((i) => i.uid === uid);
+  if (!o || pawnBlock(state) !== '') return false;
+  const got = pawnPrice(state, o);
+  state.inventory.splice(state.inventory.indexOf(o), 1);
+  releaseStock(state, o.uid, null, PAWNED_NOTE);
+  state.cash += got;
+  news(state, `Pawned the ${ITEMS[o.itemId].name} for $${got}.`, 'plain');
   return true;
 }
 
