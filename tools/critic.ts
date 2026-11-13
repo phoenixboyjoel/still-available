@@ -9,7 +9,7 @@
  *
  * Every number in HUMAN and BAR is a judgment, not a measurement. Change them and the verdicts move.
  */
-import { OVERNIGHT } from '../src/content/archetypes.ts';
+import { OPENER_NOTE, OVERNIGHT } from '../src/content/archetypes.ts';
 import { COMBOS } from '../src/content/combos.ts';
 import { ITEMS } from '../src/content/items.ts';
 import { REGULARS } from '../src/content/regulars.ts';
@@ -131,6 +131,10 @@ export class Recorder implements Watch {
   days: { weekday: boolean; deals: number; hanging: number; tail: number }[] = [];
   sundays: { cash: number; rent: number; stock: number }[] = [];
   carried = new Set<number>();
+  /** Chats opened with the reply that person loves, chats where a hated one was used, and chats haggled in at all. */
+  openers = new Set<number>();
+  stung = new Set<number>();
+  haggled = new Set<number>();
   nights = 0;
   /** Ticks of the clock, and ticks spent waiting, by time of day. */
   clockBy: number[] = Array.from({ length: TICKS_PER_DAY }, () => 0);
@@ -211,6 +215,9 @@ export class Recorder implements Watch {
       if (t.person.regular) { this.people.add(t.person.regular); if (state.day < 7) this.early.add(t.person.regular); }
       if (t.outcome === 'deal') this.items.add(t.itemId);
       this.outcomes.set(t.id, t.outcome);
+      if (t.lastTactic !== null) this.haggled.add(t.id);
+      if (t.sawHot) this.stung.add(t.id);
+      if (t.log.some((m) => m.from === 'system' && m.text === OPENER_NOTE)) this.openers.add(t.id);
     }
     for (const c of activeCombos(state)) this.combos.add(c.id);
     this.relics = [...state.relics];
@@ -275,6 +282,9 @@ export function review(play: (seed: string, who: Player, watch: Watch) => Played
   say(think / RENT.length < BAR.thinkWeeks ? 'SHITE' : atLeast(skill / RENT.length, BAR.skillWeeks), 'SKILL SHOWS',
     `weeks paid: replies picked at random ${weeksOf(clueless).toFixed(1)}, careful ${weeksOf(first).toFixed(1)}, knows the game ${weeksOf(knows).toFixed(1)}; wins ${pct(clueless.filter((x) => x.r.won).length / runs)}, ${pct(first.filter((x) => x.r.won).length / runs)}, ${pct(winRate)}`,
     `+${(BAR.thinkWeeks * RENT.length).toFixed(1)} weeks for thinking, +${(BAR.skillWeeks.good * RENT.length).toFixed(1)} for knowing`);
+
+  const per = (g: Run[], f: (x: Run) => number): string => pct(g.reduce((n, x) => n + f(x), 0) / Math.max(1, g.reduce((n, x) => n + x.log.haggled.size, 0)));
+  const knowing = `of chats haggled in, opened on the loved reply: careful ${per(first, (x) => x.log.openers.size)}, knows the game ${per(knows, (x) => x.log.openers.size)}; hit a hated one: ${per(first, (x) => x.log.stung.size)}, ${per(knows, (x) => x.log.stung.size)}`;
 
   // --- Tension.
   let nights = 0, close = 0, romps = 0;
@@ -389,6 +399,8 @@ export function review(play: (seed: string, who: Player, watch: Watch) => Played
   console.log(`\nTHE DAY (knows the game): share of the clock spent waiting: first third ${part(0)}, middle ${part(third)}, last ${part(third * 2)}`);
   const perDay = [0, 1, 2, 3, 4, 5, 6].map((d) => mean(knows.flatMap((x) => x.log.days.filter((_, i) => i % 7 === d).map((y) => y.deals))));
   console.log(`  deals closed by day of the week: ${perDay.map((n, d) => `${'MTWTFSS'[d]} ${n.toFixed(1)}`).join('  ')}`);
+
+  console.log(`\nKNOWING PEOPLE: ${knowing}`);
 
   console.log('\nREPLIES (picked at random; ground won per use as a share of the asking price). No mark: FLATTER, STALL and the like set up the next reply.');
   const rows: Record<string, { uses: number; gain: number; lost: number }> = {};
