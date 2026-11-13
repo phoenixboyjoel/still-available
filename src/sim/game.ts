@@ -268,11 +268,14 @@ export function pawnPrice(state: GameState, o: OwnedItem): number {
   return Math.max(1, Math.round(guess(state, o, true)[0] * PAWN.rate));
 }
 
-/** Why you cannot pawn just now, or '' if you can. It takes no time, and works after the day is over. */
+/**
+ * Why you cannot pawn just now, or '' if you can. It takes no time. Once the day is over you are as good as home,
+ * wherever the clock ran out on you: the night always ends there.
+ */
 export function pawnBlock(state: GameState): string {
   if (state.phase !== 'play') return 'the run is over';
   if (state.meeting || state.dive) return "you're busy";
-  if (state.zone !== HOME) return "you're not at home";
+  if (state.zone !== HOME && !dayOver(state)) return "you're not at home";
   return '';
 }
 

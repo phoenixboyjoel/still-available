@@ -310,6 +310,9 @@ describe('the pawn shop', () => {
     state.zone = HOME;
     state.tick = TICKS_PER_DAY;
     expect(pawn(state, state.inventory[0].uid)).toBe(true);
+    // The night ends at home wherever the clock ran out, so the pawn shop is open then too.
+    state.zone = 'elsewhere';
+    expect(pawn(state, state.inventory[0].uid)).toBe(true);
   });
 
   it('saves a Sunday that ends a little short', () => {
