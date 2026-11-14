@@ -238,8 +238,10 @@ export class DeskScreen {
     ui.lcd(x, 38, w, 26);
     ui.labelCentre(clockText(state.tick), x, w, 44, C.plum1, 2);
     if (ui.over(x, 38, w, 26) && !dayOver(state) && state.phase === 'play') {
-      ui.hint = 'Click the clock to let an hour go by. Buyers write while you wait.';
-      if (ui.input.clicked) wait(state, 4);
+      // An hour, or less if someone is due before then: waiting never walks you past a meetup.
+      const due = agenda(state).filter((m) => m.day === state.day && m.tick > state.tick).map((m) => m.tick - state.tick);
+      ui.hint = 'Click the clock to let an hour go by, or less if someone is due. Buyers write while you wait.';
+      if (ui.input.clicked) wait(state, Math.max(1, Math.min(Math.round(60 / TICK_MINUTES), ...due)));
     }
     const used = Math.min(1, state.tick / TICKS_PER_DAY);
     this.batch.rect(x + 3, 60, w - 6, 2, C.teal1, FLAT);
