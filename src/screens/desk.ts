@@ -80,7 +80,12 @@ export class DeskScreen {
   }
 
   /** For the debug hook and bots. */
-  get view() { return { page: this.page, activeThread: this.activeThread, activeItem: this.activeItem, composing: this.compose !== null }; }
+  get view() {
+    const s = this.state;
+    // Something has the whole screen: the leaving box, the night, a relic to pick, the end of the run.
+    const modal = this.leaving || s.phase !== 'play' || (dayOver(s) && !s.meeting && !s.dive && this.page !== 'profile' && this.page !== 'stock' && this.page !== 'item');
+    return { page: this.page as string, activeThread: this.activeThread, activeItem: this.activeItem, composing: this.compose !== null, modal };
+  }
 
   private owned(): OwnedItem | null {
     return this.state.inventory.find((o) => o.uid === this.activeItem) ?? null;

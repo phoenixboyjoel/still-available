@@ -17,7 +17,7 @@ import { UPGRADES } from '../src/content/upgrades.ts';
 import { COMBOS, STALL } from '../src/content/combos.ts';
 import { DEFAULT_KIT, KITS } from '../src/content/kits.ts';
 import { HATE_HINTS, LOVE_HINTS, REGULARS } from '../src/content/regulars.ts';
-import { TUTORIAL, TUTORIAL_SEED } from '../src/content/tutorial.ts';
+import { CARD_CHARS, CARD_LINES, SIDE_CHARS, SIDE_LINES, TUTORIAL, TUTORIAL_RETRY, TUTORIAL_SEED } from '../src/content/tutorial.ts';
 import { COACH_STEPS } from '../src/screens/coach.ts';
 import { newGame } from '../src/sim/game.ts';
 import { HOME, ROADS, SLOT_TICKS, ZONES } from '../src/content/town.ts';
@@ -350,10 +350,10 @@ if (STALL.size < 2 || STALL.mul <= 1) err('a stall must take two or more things 
 }
 
 // The tutorial.
-for (const [id, text] of TUTORIAL) {
+for (const [id, text] of [...TUTORIAL, ['feed', TUTORIAL_RETRY]]) {
   checkText(`tutorial ${id}`, text);
   if (!COACH_STEPS.includes(id)) err(`tutorial ${id}: the coach has no such step`);
-  if (wrap(text, 17).length > 7 || wrap(text, 17).some((l) => l.length > 17)) err(`tutorial ${id}: does not fit the coach panel ("${text}")`);
+  for (const [chars, lines] of [[CARD_CHARS, CARD_LINES], [SIDE_CHARS, SIDE_LINES]]) if (wrap(text, chars).length > lines || wrap(text, chars).some((l) => l.length > chars)) err(`tutorial ${id}: does not fit the coach's card ("${text}")`);
 }
 if (new Set(TUTORIAL.map(([id]) => id)).size !== TUTORIAL.length) err('tutorial: a step id is used twice');
 {

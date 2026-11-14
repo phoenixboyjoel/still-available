@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Atlas, ATLAS_SIZE, FONT_ADVANCE } from '../art/atlas.ts';
-import { PALETTE_RGB } from '../art/palette.ts';
+import { C, PALETTE_RGB } from '../art/palette.ts';
+import { PixelBuf } from '../art/pixel-buf.ts';
 
 export const SCREEN_W = 480;
 export const SCREEN_H = 270;
@@ -165,6 +166,26 @@ export class Batch {
   rect(x: number, y: number, w: number, h: number, c: number, mode = AMBIENT): void {
     if (w <= 0 || h <= 0) return;
     this.quad(x, y, w, h, this.white.x + 1, this.white.y + 1, 1, 1, c, mode);
+  }
+
+  /**
+   * Half-darkens a rectangle: every other pixel goes black, in a checkerboard that lines up with
+   * its neighbours however the rectangles are cut. There is no see-through in this renderer.
+   */
+  shade(x: number, y: number, w: number, h: number): void {
+    if (w <= 0 || h <= 0) return;
+    if (!this.atlas.has('shade')) {
+      const buf = new PixelBuf(32, 32);
+      for (let j = 0; j < 32; j++) for (let i = j % 2; i < 32; i += 2) buf.set(i, j, C.black, 0);
+      this.atlas.add('shade', buf);
+    }
+    const r = this.atlas.get('shade');
+    for (let ty = Math.floor(y / r.h) * r.h; ty < y + h; ty += r.h) {
+      for (let tx = Math.floor(x / r.w) * r.w; tx < x + w; tx += r.w) {
+        const x0 = Math.max(x, tx), y0 = Math.max(y, ty), x1 = Math.min(x + w, tx + r.w), y1 = Math.min(y + h, ty + r.h);
+        this.quad(x0, y0, x1 - x0, y1 - y0, r.x + x0 - tx, r.y + y0 - ty, x1 - x0, y1 - y0, -1, FLAT);
+      }
+    }
   }
 
   /** A sprite at its own colours. `scale` must be a whole number. */

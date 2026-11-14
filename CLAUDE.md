@@ -111,9 +111,14 @@ reloads it and wipes the run.
 - A kit (`src/content/kits.ts`) is how a run starts: cash, stock, relics, the levels you begin at, Rep. It is data;
   `newGame(seed, kit)` applies it. The default kit must stay exactly the old start, dice and all. What unlocks a
   kit is checked against the file's collection log by `kitUnlocked()`.
-- The tutorial is a real run on `TUTORIAL_SEED` with a coach drawn over the notice board (`src/screens/coach.ts`).
-  What the coach says is `src/content/tutorial.ts`; what counts as having done a step is in coach.ts, by the same
-  id. Every step you do can also be skipped, so nobody gets stuck. Practice is never saved or collected.
+- The tutorial is a real run on `TUTORIAL_SEED`, led by a coach (`src/screens/coach.ts`) the way a card game's
+  first hand is: the desk goes dark (`Batch.shade`), the one thing a step is about stays lit, and while a step
+  waits on you a click anywhere else is swallowed (`coach.before()` runs ahead of the desk). What the coach says
+  is `src/content/tutorial.ts`; what counts as having done a step, and what is lit, is in coach.ts by the same id.
+  A step that needs the whole browser lit uses the narrow card over the notice board, which reads out hover notes
+  itself. Every step you do can be skipped; lose your seller and it sends you back for another; and it stands
+  aside whenever `desk.view.modal` says something else has the screen. Practice is never saved or collected.
+  A new step must be completable with only its `box` clickable: play it in the browser.
 - The collection log (`src/collection.ts`, pure; drawn by `src/screens/collection.ts`) is what you have ever owned,
   met or held, across runs. `collect()` only records facts that stay true however often it looks, so it is called
   every second and never counts twice; the three tallies (runs, wins, evictions) are bumped once in `main.ts`.

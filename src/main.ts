@@ -208,6 +208,7 @@ let fps = 0;
 let fpsClock = 0;
 function runFrame(dt: number, now: number): void {
   if (desk && state) {
+    if (coach) coach.before(desk.view);
     desk.update(dt);
     // The collection looks at the run once a second; what it writes down stays true however often it looks.
     if ((sinceCollect += dt) >= 1) { sinceCollect = 0; if (collect(book, state)) saveLog(); }
