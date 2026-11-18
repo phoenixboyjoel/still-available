@@ -37,6 +37,12 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
   It also marks flow: time between deals, dud days, days cut short or trailing off, and what kept chats come to.
 - `npm run sim -- kits` — the knows-the-game bot plays every starting kit and prints how each fares.
 
+## Hosting
+
+- Live at https://still-available.vercel.app (Vercel project `still-available`). The repo is
+  `github.com/phoenixboyjoel/still-available` (private) and Vercel is connected to it: a push to `main` builds
+  and replaces the live site. Nothing else deploys it. `window.game` is on the live site too.
+
 ## After every change
 
 Run `npm run typecheck`, `npm run test` and `npm run validate`, then play the changed feature in the browser.
