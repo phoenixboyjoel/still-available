@@ -34,7 +34,8 @@ export type SfxName =
   | 'agree' | 'register' | 'pay' | 'tick' | 'sting' | 'ghost' | 'good' | 'bad' | 'level'
   | 'engine' | 'knock' | 'morning'
   | 'pull' | 'rescue' | 'crash' | 'hurt' | 'hiss' | 'siren' | 'thunk'
-  | 'relic' | 'evict';
+  | 'relic' | 'evict'
+  | 'scrub' | 'squeak' | 'sparkle';
 
 const bell = (freq: number, at: number, gain: number, dur = 0.5): Layer[] => [
   { kind: 'osc', wave: 'sine', freq, gain, dur, at },
@@ -94,6 +95,10 @@ export const SFX: Record<SfxName, Sound> = {
   hiss: { layers: [{ kind: 'noise', filter: 'bandpass', freq: 5200, to: 3200, q: 1.2, gain: 0.22, dur: 0.45, attack: 0.03 }] },
   siren: { layers: [0, 0.18, 0.36, 0.54].map((at, i) => ({ kind: 'osc' as const, wave: 'square' as const, freq: i % 2 ? 620 : 830, gain: 0.14, dur: 0.17, at, lowpass: 2000 })) },
   thunk: { gap: 0.05, layers: [{ kind: 'osc', wave: 'sine', freq: 140, to: 70, gain: 0.3, dur: 0.1 }, { kind: 'noise', filter: 'lowpass', freq: 900, gain: 0.12, dur: 0.05 }] },
+  // A rag on grime: a short rasp, spread so a long rub does not buzz. On something already clean it squeaks.
+  scrub: { gap: 0.07, spread: 0.35, layers: [{ kind: 'noise', filter: 'bandpass', freq: 1500, to: 2300, q: 0.9, gain: 0.13, dur: 0.09, attack: 0.01 }] },
+  squeak: { gap: 0.22, spread: 0.2, layers: [{ kind: 'osc', wave: 'sine', freq: 1700, to: 2500, gain: 0.05, dur: 0.07, attack: 0.01 }] },
+  sparkle: { layers: [...bell(1568, 0, 0.1, 0.3), ...bell(2093, 0.07, 0.1, 0.3), ...bell(2637, 0.14, 0.1, 0.4), ...bell(3136, 0.21, 0.12, 0.8)] },
   relic: { layers: [...bell(523, 0, 0.12, 0.4), ...bell(784, 0.1, 0.12, 0.4), ...bell(1047, 0.2, 0.12, 0.5), ...bell(1568, 0.3, 0.16, 1.1)] },
   evict: { layers: [
     { kind: 'osc', wave: 'sawtooth', freq: 220, to: 55, gain: 0.25, dur: 1.4, lowpass: 900 },

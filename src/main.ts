@@ -43,7 +43,7 @@ const q = params.get('q');
 const chosen = loadPicture();
 renderer.quality = isQuality(q) ? q : isQuality(chosen) ? chosen : 'medium';
 
-const input: Input = { mx: -1, my: -1, clicked: false, keys: [] };
+const input: Input = { mx: -1, my: -1, clicked: false, down: false, keys: [] };
 const ui = new Ui(batch, input);
 const audio = new GameAudio();
 audio.setMuted(loadMuted());
@@ -181,7 +181,11 @@ canvas.addEventListener('mousedown', (e) => {
   const p = renderer.toScreen(e.clientX, e.clientY);
   input.mx = p.x; input.my = p.y;
   input.clicked = true;
+  input.down = true;
 });
+// On the window, so letting go outside the picture still counts.
+window.addEventListener('mouseup', () => { input.down = false; });
+window.addEventListener('blur', () => { input.down = false; });
 window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (e.key === 'F4') {
@@ -249,6 +253,12 @@ Object.assign(window, {
     get fps() { return fps; },
     /** Click at 480x270 screen coordinates on the next frame. */
     click(x: number, y: number) { input.mx = x; input.my = y; input.clicked = true; },
+    /** Press, drag through each [x, y] in turn a frame apart, and let go: game.drag([[150, 60], [290, 60]]). */
+    drag(points: [number, number][]) {
+      points.forEach(([x, y], i) => { input.mx = x; input.my = y; input.down = true; input.clicked = i === 0; runFrame(1 / 60, performance.now()); input.clicked = false; });
+      input.down = false;
+      runFrame(1 / 60, performance.now());
+    },
     key(k: string) { input.keys.push(k); },
     /** Run the game forward by hand. Bots use this: a hidden tab pauses requestAnimationFrame. */
     advance(seconds: number) { for (let i = 0; i < Math.ceil(seconds * 60); i++) runFrame(1 / 60, performance.now()); },
@@ -256,9 +266,9 @@ Object.assign(window, {
     spawn: (archetype: string, item: string) => spawn(run(), archetype, item),
     options: (threadId: number) => optionsFor(run(), run().threads.find((t) => t.id === threadId)!),
     act: (threadId: number, key: string) => act(run(), threadId, key),
-    /** Your stock: game.price(uid, 80), game.flip(uid, 'clean'), game.work(uid) lists what is possible. */
+    /** Your stock: game.price(uid, 80), game.flip(uid, 'clean'), game.work(uid) lists what is possible. A third argument to flip is how well you scrubbed, 0..1. */
     price: (uid: number, price: number | null) => setPrice(run(), uid, price),
-    flip: (uid: number, action: FlipAction) => flip(run(), uid, action),
+    flip: (uid: number, action: FlipAction, shine?: number) => flip(run(), uid, action, shine),
     /** Hand it to the pawn shop: game.pawn(uid). */
     pawn: (uid: number) => pawn(run(), uid),
     work: (uid: number) => flipOptions(run(), run().inventory.find((o) => o.uid === uid)!),

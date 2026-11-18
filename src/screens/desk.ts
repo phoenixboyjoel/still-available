@@ -23,6 +23,8 @@ import { endDay, rentDueTonight, takeRelic } from '../sim/week.ts';
 import type { GameState, ItemState, Meetup, Outcome, OwnedItem, Person, TacticOption, Thread, Tone } from '../sim/types.ts';
 import { Ui, wrap } from '../ui/ui.ts';
 import { DiveView } from './dive.ts';
+import { ScrubView } from './scrub.ts';
+import { scrubResult } from '../sim/scrub.ts';
 import type { Feel } from './feel.ts';
 
 const LEFT = { x: 6, w: 84 };
@@ -40,7 +42,9 @@ const TONE_COLOUR: Record<Tone, number> = { plain: C.grey0, good: C.teal0, bad: 
 const FEED_ROWS = 4;
 const QUALITY_WORDS = ['BARE', 'OK', 'GOOD', 'GREAT'];
 
-type Page = 'feed' | 'inbox' | 'chat' | 'profile' | 'stock' | 'item' | 'gear' | 'map' | 'meet' | 'dive';
+type Page = 'feed' | 'inbox' | 'chat' | 'profile' | 'stock' | 'item' | 'clean' | 'gear' | 'map' | 'meet' | 'dive';
+/** Pages that stay up once the day is over: your stock, and a cleaning job showing how it came out. */
+const AFTER_HOURS: Page[] = ['profile', 'stock', 'item', 'clean'];
 interface Compose { thread: number; option: TacticOption; typed: number }
 
 /** The desk: status column, fake browser, portrait monitor, thread tabs. */
@@ -58,6 +62,8 @@ export class DeskScreen {
   private waitStart = 0;
   private time = 0;
   private diveView: DiveView;
+  private scrubView: ScrubView;
+  private dt = 0;
   /** Each person's mood as of the last line of theirs you read, to see which way it moved. */
   private moods = new Map<number, number>();
   /** The "leave the desk?" box is up. Everything under it is drawn but cannot be clicked. */
@@ -77,13 +83,14 @@ export class DeskScreen {
     private feel: Feel,
   ) {
     this.diveView = new DiveView(ui, batch);
+    this.scrubView = new ScrubView(ui, batch, feel);
   }
 
   /** For the debug hook and bots. */
   get view() {
     const s = this.state;
     // Something has the whole screen: the leaving box, the night, a relic to pick, the end of the run.
-    const modal = this.leaving || s.phase !== 'play' || (dayOver(s) && !s.meeting && !s.dive && this.page !== 'profile' && this.page !== 'stock' && this.page !== 'item');
+    const modal = this.leaving || s.phase !== 'play' || (dayOver(s) && !s.meeting && !s.dive && !AFTER_HOURS.includes(this.page));
     return { page: this.page as string, activeThread: this.activeThread, activeItem: this.activeItem, composing: this.compose !== null, modal };
   }
 
@@ -133,6 +140,7 @@ export class DeskScreen {
 
   update(dt: number): void {
     this.time += dt;
+    this.dt = dt;
     const ui = this.ui;
     const b = this.batch;
     ui.hint = '';
@@ -146,6 +154,8 @@ export class DeskScreen {
     } else if (this.page === 'meet') this.page = 'map';
     if (this.state.dive) { this.page = 'dive'; this.compose = null; }
     else if (this.page === 'dive') this.page = 'map';
+    // Walked off in the middle of cleaning something: the job ends as it stands.
+    if (this.page !== 'clean') this.endClean();
     const t = this.thread();
     if (t && this.page === 'chat' && (this.shown.get(t.id) ?? 0) < t.log.length && this.time >= this.revealAt) {
       this.shown.set(t.id, t.log.length);
@@ -199,7 +209,7 @@ export class DeskScreen {
     b.rect(x + 3, y + 3, w - 6, h - 6, C.cream, FLAT);
     ui.labelCentre('LEAVE THE DESK?', x, w, y + 9, C.red1);
     wrap(this.hooks.quitNote(), 32).slice(0, 3).forEach((line, i) => ui.labelCentre(line, x, w, y + 24 + i * 10, C.plum1));
-    if (ui.button(x + 8, y + h - 26, 94, 18, 'TO THE TITLE')) { this.leaving = false; this.hooks.quit(); return; }
+    if (ui.button(x + 8, y + h - 26, 94, 18, 'TO THE TITLE')) { this.leaving = false; this.endClean(); this.hooks.quit(); return; }
     if (ui.button(x + w - 102, y + h - 26, 94, 18, 'KEEP PLAYING')) this.leaving = false;
   }
 
@@ -298,7 +308,7 @@ export class DeskScreen {
     ui.lcd(x + 96, 10, w - 118, 11, C.cream);
     // The window's close button: back to the title screen, after asking.
     if ((this.state.phase === 'play' || this.state.phase === 'relic') && ui.button(x + w - 19, 10, 14, 11, 'X', true, 'Close the browser: back to the title screen. It asks first.')) this.leaving = true;
-    const url = { feed: 'bazaar', inbox: 'inbox', chat: 'inbox/chat', profile: 'people', stock: 'selling', item: 'selling/item', gear: 'upgrades', map: 'maps', meet: 'maps/here', dive: 'maps/bins' }[this.page];
+    const url = { feed: 'bazaar', inbox: 'inbox', chat: 'inbox/chat', profile: 'people', stock: 'selling', item: 'selling/item', clean: 'selling/clean', gear: 'upgrades', map: 'maps', meet: 'maps/here', dive: 'maps/bins' }[this.page];
     // On rent night and after, the landlord has the screen, whatever page was open before.
     ui.label(`palbook.biz/${this.state.phase === 'play' ? url : 'home'}`, x + 100, 12, C.grey0);
     b.rect(x + 3, 23, w - 6, 208, C.black);
@@ -308,12 +318,13 @@ export class DeskScreen {
     if (this.state.phase !== 'play') { this.drawRunOver(); return; }
     if (this.page === 'meet') { this.drawMeet(); return; }
     if (this.page === 'dive') { this.diveView.draw(this.state, this.time, (g) => this.itemHint(g, true)); return; }
-    if (dayOver(this.state) && this.page !== 'profile' && this.page !== 'stock' && this.page !== 'item') { this.drawDayOver(); return; }
+    if (dayOver(this.state) && !AFTER_HOURS.includes(this.page)) { this.drawDayOver(); return; }
     if (this.page === 'feed') this.drawFeed();
     else if (this.page === 'inbox') this.drawInbox();
     else if (this.page === 'profile') this.drawProfile();
     else if (this.page === 'stock') this.drawStock();
     else if (this.page === 'item') this.drawItem();
+    else if (this.page === 'clean') this.drawClean();
     else if (this.page === 'gear') this.drawGear();
     else if (this.page === 'map') this.drawMap();
     else this.drawChat();
@@ -697,7 +708,9 @@ export class DeskScreen {
     work.slice(0, 6).forEach((f, i) => {
       const cost = `${f.ticks * TICK_MINUTES} minutes${f.parts ? `, $${f.parts} in parts` : ''}.`;
       const hint = f.enabled ? `${f.hint} ${cost}` : `Not now: ${f.why}.`;
-      if (ui.button(x + (i % 2) * 120, 161 + Math.floor(i / 2) * 16, 118, 14, f.label, f.enabled, hint)) flip(state, o.uid, f.action);
+      if (!ui.button(x + (i % 2) * 120, 161 + Math.floor(i / 2) * 16, 118, 14, f.label, f.enabled, hint)) return;
+      // Cleaning is done by hand, on its own page; everything else just happens.
+      if (f.action === 'clean') { this.scrubView.start(o); this.go('clean'); } else flip(state, o.uid, f.action);
     });
 
     if (ui.button(x, 213, 60, 14, 'BACK')) this.go('stock');
@@ -710,6 +723,29 @@ export class DeskScreen {
     const cash = pawnPrice(state, o);
     const pawnHint = why ? `Not now: ${why}.` : `The pawn shop takes it tonight for $${cash}, no questions. It's gone for good.`;
     if (ui.button(x + w - 90, 213, 90, 14, `PAWN IT $${cash}`, why === '', pawnHint) && pawn(state, o.uid)) this.go('stock');
+  }
+
+  /** Send the cleaning command for the job on the pad, with how well it was done, and show the verdict. */
+  private endClean(): void {
+    const v = this.scrubView;
+    if (v.uid === null) return;
+    if (!v.touched) { v.drop(); return; }
+    const share = v.share;
+    if (!flip(this.state, v.uid, 'clean', share)) { v.drop(); return; }
+    const result = scrubResult(share);
+    this.feel.fire(result === 'spotless' ? 'spotless' : result === 'clean' ? 'cleaned' : 'grimy');
+    v.finish(result);
+  }
+
+  private drawClean(): void {
+    const v = this.scrubView;
+    const o = this.state.inventory.find((i) => i.uid === v.uid);
+    const ticks = (o && flipOptions(this.state, o).find((f) => f.action === 'clean')?.ticks) || 0;
+    const act = v.draw(this.dt, this.time, ticks);
+    if (act === 'done') this.endClean();
+    else if (act === 'quick') { if (o) flip(this.state, o.uid, 'clean'); v.drop(); this.go('item'); }
+    else if (act === 'back') { v.drop(); this.go('item'); }
+    else if (act === 'close') this.go('item');
   }
 
   private drawInbox(): void {
@@ -916,7 +952,7 @@ export class DeskScreen {
     const { ui, batch: b, state } = this;
     const x = RIGHT.x, w = RIGHT.w;
     const t = this.page === 'chat' || this.page === 'profile' || this.page === 'meet' ? this.thread() : null;
-    const mine = this.page === 'item' ? this.owned() : null;
+    const mine = this.page === 'item' || this.page === 'clean' ? this.owned() : null;
     const dug = this.page === 'dive' ? this.diveView.hover : null;
     ui.redPanel(x, 6, w, 14);
     ui.labelCentre(t ? t.person.name.toUpperCase() : 'NO SIGNAL', x, w, 10, C.cream);

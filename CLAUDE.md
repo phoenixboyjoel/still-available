@@ -46,9 +46,9 @@ flicker, the cash tick-up and portrait reactions). Nothing here has been hand-pl
 ## After every change
 
 Run `npm run typecheck`, `npm run test` and `npm run validate`, then play the changed feature in the browser.
-`window.game` is the debug hook: `game.state`, `game.click(x, y)` and `game.key(k)` in 480x270 screen
+`window.game` is the debug hook: `game.state`, `game.click(x, y)`, `game.drag([[x, y], ...])` (press, drag, let go) and `game.key(k)` in 480x270 screen
 coordinates, `game.fps`, `game.desk.view`, `game.spawn(archetype, item)`, `game.options(threadId)`, `game.price(uid, n)`,
-`game.flip(uid, 'clean')`, `game.pawn(uid)`, `game.work(uid)`, `game.worth(item)`, `game.slots(threadId)`,
+`game.flip(uid, 'clean')` (a third argument is how well you scrubbed, 0..1), `game.pawn(uid)`, `game.work(uid)`, `game.worth(item)`, `game.slots(threadId)`,
 `game.schedule(threadId, 'asap')`, `game.drive(zone)`, `game.meet(meetupId)`, `game.meetOptions()`, `game.meetAct(key)`,
 `game.sleep()` (skip to tomorrow), `game.dive()`, `game.pile()`, `game.pull(id)`, `game.shoo()`, `game.leave()`,
 `game.place(id, x, y, rot)`, `game.pack()`, `game.endDay()` (bed, with rent on Sunday), `game.take(relicId)`,
@@ -101,6 +101,14 @@ reloads it and wipes the run.
 - The pawn shop (`pawn()` in `src/sim/game.ts`, `PAWN` in `src/content/run.ts`) takes anything you own, at home, at
   any hour, for a share of the low end of your own guess. It takes no time and works after the day is over, wherever
   the clock ran out on you, which is why STOCK and the item page stay open at bedtime. The bots only pawn on rent night, and only enough to pay.
+- Cleaning is done by hand (`src/sim/scrub.ts`, pure; drawn by `src/screens/scrub.ts`): grime lies on the item's
+  picture a cell per pixel, and a rag that wears out rubs it off. The screen plays it and sends
+  `flip(state, uid, 'clean', share)` with the share that came off; `SCRUB` in `src/content/flipping.ts` turns that
+  into still grimy (time gone, do it again), clean, or spotless (`SPOTLESS_VALUE` more than clean). `flip` with no
+  share is a plain wipe that always comes out clean: the QUICK WIPE button, the bots and the tests use it, so the
+  bots' numbers do not move. The grime is laid from the item's uid, never `state.rng`: playing it must not change
+  what a seed deals. `tests/scrub.test.ts` holds the numbers to "a careless scribble gets it clean, a tidy hand that
+  goes back for the stains gets it spotless" for every item; rerun it after touching `SCRUB` or any item's art.
 - Anything that takes a listed item out of `state.inventory` must call `releaseStock()` (`src/sim/world.ts`), or chats
   about it stay open with nothing behind them. `settle()` does it for a sale.
 - The cast (`src/content/regulars.ts`) is 48 named people who are the same in every run: a personality type plus

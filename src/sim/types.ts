@@ -173,6 +173,8 @@ export interface ItemState {
   cond: Condition;
   defects: string[];
   dirty: boolean;
+  /** You scrubbed it until it shone. Only ever set by cleaning it yourself, and well. */
+  spotless?: boolean;
   fake: boolean;
   /** 0..1, fixed per item: which way your price guess is off. */
   noise: number;

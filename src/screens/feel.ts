@@ -19,7 +19,8 @@ export type FeelEvent =
   | 'cashUp' | 'cashDown' | 'message' | 'talk' | 'blocked' | 'scammed' | 'ghosted' | 'agreed' | 'reported'
   | 'repDown' | 'level' | 'drive' | 'knock' | 'morning'
   | 'pull' | 'rescue' | 'crash' | 'hurt' | 'hiss' | 'siren' | 'thunk'
-  | 'relic' | 'paid' | 'evicted' | 'won';
+  | 'relic' | 'paid' | 'evicted' | 'won'
+  | 'scrub' | 'squeak' | 'spotless' | 'cleaned' | 'grimy';
 
 interface Seen {
   seed: string;
@@ -113,11 +114,12 @@ const SOUND: Record<FeelEvent, SfxName> = {
   agreed: 'agree', reported: 'good', repDown: 'bad', level: 'level', drive: 'engine', knock: 'knock', morning: 'morning',
   pull: 'pull', rescue: 'rescue', crash: 'crash', hurt: 'hurt', hiss: 'hiss', siren: 'siren', thunk: 'thunk',
   relic: 'relic', paid: 'register', evicted: 'evict', won: 'relic',
+  scrub: 'scrub', squeak: 'squeak', spotless: 'sparkle', cleaned: 'good', grimy: 'bad',
 };
 /** How hard each event shakes the screen, 0..1. */
 const SHAKE: Partial<Record<FeelEvent, number>> = { blocked: 1, scammed: 1, evicted: 1, siren: 0.9, crash: 0.5, hurt: 0.5 };
 const FLASH: Partial<Record<FeelEvent, number>> = { blocked: 1, scammed: 1, evicted: 1 };
-const FLICKER: Partial<Record<FeelEvent, number>> = { message: 1, talk: 0.3, morning: 0.6 };
+const FLICKER: Partial<Record<FeelEvent, number>> = { message: 1, talk: 0.3, morning: 0.6, spotless: 0.4 };
 
 /** A bit of text that floats up off the screen and fades: money in, money out, a combo landing. */
 interface Pop { text: string; x: number; y: number; colour: number; scale: number; age: number; life: number }

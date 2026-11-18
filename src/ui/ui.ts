@@ -8,6 +8,8 @@ export interface Input {
   my: number;
   /** True only on the frame the button went down. */
   clicked: boolean;
+  /** True for as long as the button is held. */
+  down: boolean;
   /** Printable keys and named keys pressed this frame. */
   keys: string[];
 }

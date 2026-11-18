@@ -13,6 +13,7 @@ import { applyStyle, maybeDigress, openingLine, roundPrice, step, tacticOptions 
 import type { Said } from './negotiation.ts';
 import { PRNG } from './prng.ts';
 import { relicMul, relicSum } from './relics.ts';
+import { scrubResult } from './scrub.ts';
 import { claimedWorth, defectDef, feedTiers, fitsIn, guess, issues, partsCost, plainGoods, rollGoods, roomFor, trunkTakesLarge, worth } from './stock.ts';
 import { SCENE_XP, TICK_MINUTES, TICKS_PER_DAY } from './types.ts';
 import type { Contact, FlipAction, GameState, Habits, HaggleContext, ItemDef, ItemState, Listing, OwnedItem, SceneId, StatId, TacticOption, Thread } from './types.ts';
@@ -234,13 +235,26 @@ export function flipOptions(state: GameState, o: OwnedItem): FlipOption[] {
   return out;
 }
 
-export function flip(state: GameState, uid: number, action: FlipAction): boolean {
+/**
+ * Do a job on something you own. Cleaning can be done by hand (src/sim/scrub.ts): `shine` is then the share
+ * of the grime you got off, and decides whether it comes out spotless, clean, or still grimy with the time
+ * gone. Left out, it is a plain wipe that always comes out clean, which is what the bots and the tests do.
+ */
+export function flip(state: GameState, uid: number, action: FlipAction, shine?: number): boolean {
   const o = state.inventory.find((i) => i.uid === uid);
   if (!o || state.meeting) return false;
   const opt = flipOptions(state, o).find((f) => f.action === action);
   if (!opt || !opt.enabled) return false;
   const name = ITEMS[o.itemId].name;
-  if (action === 'clean') { o.dirty = false; news(state, `Cleaned the ${name}.`, 'good'); }
+  if (action === 'clean') {
+    const result = shine === undefined ? 'clean' : scrubResult(shine);
+    if (result === 'grimy') news(state, `The ${name} is still grimy.`, 'bad');
+    else {
+      o.dirty = false;
+      if (result === 'spotless') o.spotless = true;
+      news(state, result === 'spotless' ? `The ${name} is spotless.` : `Cleaned the ${name}.`, 'good');
+    }
+  }
   else if (action === 'photos') { o.photos = true; news(state, `New photos of the ${name}.`, 'good'); }
   else if (action === 'title') { o.title = true; news(state, `Rewrote the ${name} listing.`, 'good'); }
   else {

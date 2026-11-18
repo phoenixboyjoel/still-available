@@ -1,5 +1,5 @@
 import {
-  CONDITION_LABEL, CONDITION_VALUE, DEFECTS, DEFECT_CHANCE, DIRTY_VALUE, FAKE_VALUE, GUESS_SPREAD, INSIGHT, INTEREST,
+  CONDITION_LABEL, CONDITION_VALUE, DEFECTS, DEFECT_CHANCE, DIRTY_VALUE, SPOTLESS_VALUE, FAKE_VALUE, GUESS_SPREAD, INSIGHT, INTEREST,
   SECOND_DEFECT_CHANCE, SHELF_SPACE, SIZE_UNITS, TIERS, TRUNK_SPACE,
 } from '../content/flipping.ts';
 import { STALL } from '../content/combos.ts';
@@ -23,6 +23,7 @@ export function worth(g: ItemState): number {
   let v = ITEMS[g.itemId].value * CONDITION_VALUE[g.cond];
   for (const id of g.defects) v *= 1 - (defectDef(g.itemId, id)?.hit ?? 0);
   if (g.dirty) v *= DIRTY_VALUE;
+  else if (g.spotless) v *= SPOTLESS_VALUE;
   if (g.fake) v *= FAKE_VALUE;
   return Math.max(1, Math.round(v));
 }
@@ -107,6 +108,7 @@ export function describe(state: GameState, g: ItemState, owned: boolean): string
   else if (g.defects.length === 0) out.push('Nothing wrong with it.');
   else for (const id of g.defects) out.push(`Has ${defectDef(g.itemId, id)?.label ?? id}.`);
   if (g.dirty) out.push('Filthy.');
+  else if (g.spotless) out.push('Spotless.');
   if (ITEMS[g.itemId].fakeable) out.push(!s.fake ? "Real? Can't tell." : g.fake ? 'A FAKE.' : 'Genuine.');
   return out;
 }

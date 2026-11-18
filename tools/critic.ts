@@ -35,6 +35,8 @@ export const HUMAN = {
   choose: 4,
   /** A click at the desk: open a listing, set a price, clean something, book a slot, buy an upgrade. */
   desk: 3,
+  /** Scrubbing one thing clean by hand, in place of the click. */
+  scrub: 10,
   /** Picking somewhere on the map and watching the drive. */
   drive: 4,
   /** One choice at a meetup, on top of reading what was said. */
@@ -151,6 +153,8 @@ export class Recorder implements Watch {
   private clock = 0;
   private zone = '';
   private busy = false;
+  private grimy = 0;
+  private owned = 0;
 
   step(state: GameState, acted: boolean): void {
     const week = Math.min(RENT.length - 1, Math.floor(state.day / 7));
@@ -183,15 +187,19 @@ export class Recorder implements Watch {
       this.seen.set(t.id, { len: t.log.length, price: t.person.price, pending: t.pending !== null });
     }
     const busy = state.meeting !== null || state.dive !== null;
+    // Fewer grimy things and the same stock: something was cleaned, which a person does by hand.
+    const grimy = state.inventory.filter((o) => o.dirty).length;
     if (!acted) { this.waited[week] += moved; this.spent.waiting += moved * HUMAN.wait; } else {
       this.actions += 1;
       if (state.dive) this.spent.clicking += HUMAN.dive;
       else if (state.meeting || this.busy) this.spent.choosing += HUMAN.meet;
       else if (state.zone !== this.zone) this.spent.clicking += HUMAN.drive;
-      else if (!spoke) this.spent.clicking += HUMAN.desk;
+      else if (!spoke) this.spent.clicking += state.inventory.length === this.owned && grimy < this.grimy ? HUMAN.scrub : HUMAN.desk;
     }
     this.busy = busy;
     this.zone = state.zone;
+    this.grimy = grimy;
+    this.owned = state.inventory.length;
     if (moved <= TICKS_PER_DAY) for (let k = 0; k < moved; k++) {
       const at = Math.min(TICKS_PER_DAY - 1, Math.max(0, state.tick - 1 - k));
       this.clockBy[at] += 1;

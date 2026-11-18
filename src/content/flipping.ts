@@ -8,6 +8,29 @@ export const CONDITION_VALUE: Record<Condition, number> = { rough: 0.5, fair: 0.
 export const CONDITION_LABEL: Record<Condition, string> = { rough: 'ROUGH', fair: 'FAIR', good: 'GOOD', mint: 'MINT' };
 /** A grimy item sells for this share of a clean one. */
 export const DIRTY_VALUE = 0.88;
+/** One you scrubbed until it shone sells for this much more than a clean one. */
+export const SPOTLESS_VALUE = 1.05;
+/**
+ * Cleaning by hand (src/sim/scrub.ts). Distances are in pixels of the item's picture. Nobody has tuned
+ * these by hand yet: tests/scrub.test.ts holds them to "a plain back-and-forth gets it clean, spotless
+ * takes going back for the stains with the rag you have left".
+ */
+export const SCRUB = {
+  /** How far the rag reaches around the pointer, and how much grime it takes per pixel rubbed. */
+  radius: 2.5,
+  bite: 0.4,
+  /** A press that goes nowhere still rubs this far. */
+  dab: 0.5,
+  /** How thick ordinary dust lies: between these. */
+  dust: [0.7, 1] as [number, number],
+  /** Stains: one for every `cellsEach` pixels of item and never fewer than `least`, this thick, this wide. */
+  stains: { cellsEach: 170, least: 2, depth: 3, radius: [1.6, 2.6] as [number, number] },
+  /** The rag you get: so much, plus so much per pixel of item and per stained pixel. */
+  rag: { base: 100, perCell: 0.25, perStained: 0.9 },
+  /** The share of the grime that has to come off for it to count as clean, and as spotless. */
+  clean: 0.5,
+  spotless: 0.95,
+};
 /** A knock-off sells for this share of the real thing. */
 export const FAKE_VALUE = 0.2;
 
